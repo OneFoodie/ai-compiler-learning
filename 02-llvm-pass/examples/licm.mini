@@ -1,0 +1,16 @@
+// 循环不变量外提：offset = base * 3 + 7 只依赖参数 base，可外提到循环前
+// work 含自调用 → 递归函数不被内联，保留函数与循环，便于观察 LICM
+fn work(n, base) {
+  if (n < 0) {
+    return work(n + 1, base);
+  }
+  let total = 0;
+  let i = 0;
+  while (i < 100) {
+    let offset = base * 3 + 7;
+    total = total + offset + i * offset;
+    i = i + 1;
+  }
+  return total;
+}
+print work(0, 5);

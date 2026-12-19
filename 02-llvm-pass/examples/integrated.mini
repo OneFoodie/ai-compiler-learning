@@ -1,0 +1,21 @@
+// P2-9 完整优化集成示例：内联 + GVN + LICM(LAA load 外提) + LSR 同场出现
+let g = 7;
+let h = 0;
+
+fn helper(x) { return x * 2 + 1; }
+
+fn work(n, base) {
+  if (n < 0) { return work(n + 1, base); }   // 递归函数不做内联
+  let total = 0;
+  let i = 0;
+  while (i < 100) {
+    let k = base * 3 + 7;       // 循环不变量 → LICM
+    let k2 = base * 3 + 7;      // 与 k 公共子表达式 → GVN
+    h = h + 1;                  // 写 @h
+    total = total + k + k2 + i * k + g;  // @g 与 @h 不可别名 → load g 可外提；i*k → LSR
+    i = i + 1;
+  }
+  return total;
+}
+
+print helper(3) + g + h + work(0, 5);

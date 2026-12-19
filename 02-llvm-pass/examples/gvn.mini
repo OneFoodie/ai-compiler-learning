@@ -1,0 +1,13 @@
+// GVN / CSE 示例：else 分支里的 i * 2 复用前面已算过的 let k
+let total = 0;
+let i = 0;
+while (i < 100) {
+  let k = i * 2;
+  if (i % 2 == 0) {
+    total = total + k;
+  } else {
+    total = total + i * 2;
+  }
+  i = i + 1;
+}
+print total;

@@ -1,0 +1,22 @@
+// P2-2 示例：函数声明 / 调用 / 返回（参数与返回值统一 double）
+fn add(a, b) {
+  return a + b;
+}
+
+fn fib(n) {
+  if (n < 2) { return n; }
+  return fib(n - 1) + fib(n - 2);
+}
+
+fn fact(n) {
+  let r = 1;
+  while (n > 1) {
+    r = r * n;
+    n = n - 1;
+  }
+  return r;
+}
+
+print add(2, 3.5);
+print fib(10);
+print fact(6);

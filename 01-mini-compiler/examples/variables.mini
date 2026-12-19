@@ -1,0 +1,13 @@
+// 当前进度示例：变量、赋值、块作用域与表达式
+let x = 2;
+x = x * 3 + 1;
+print x;
+
+{
+  let x = 10;
+  print x;
+}
+
+print x;
+print false && (1 / 0 == 0);
+print 0x16;

@@ -1,0 +1,6 @@
+// P2-1 子集示例：double / bool（无字符串、无函数）
+let x = 1 + 2 * 3;
+print x;
+
+let flag = x > 5;
+print flag;

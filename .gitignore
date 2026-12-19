@@ -1,0 +1,25 @@
+# 构建产物
+**/build/
+**/out/
+**/.vs/
+*.exe
+*.obj
+*.pdb
+*.lib
+*.ilk
+*.exp
+
+# 本地大体积依赖/工具（不随仓库上传）
+llvm-project/
+llvm-build/
+tools/
+.screenshots/
+.trae-html-share-packages/
+ai-compiler-learning-guide/
+
+# 编辑器/系统临时文件
+.vscode/
+.idea/
+*.user
+.DS_Store
+Thumbs.db

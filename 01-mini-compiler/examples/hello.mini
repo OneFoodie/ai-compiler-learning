@@ -1,0 +1,11 @@
+// 完整语言示例：变量、分支、循环、函数、递归
+fn fib(n) {
+  if (n < 2) { return n; }
+  return fib(n - 1) + fib(n - 2);
+}
+
+let i = 0;
+while (i < 5) {
+  print fib(i);
+  i = i + 1;
+}

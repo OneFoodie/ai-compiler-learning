@@ -1,0 +1,161 @@
+// 综合压力测试：作用域、控制流、递归、相互递归、位运算、三目、短路、赋值表达式、字符串拼接
+fn gcd(a, b) {
+  if (b == 0) { return a; }
+  return gcd(b, a % b);
+}
+
+fn isEven(n) {
+  if (n == 0) { return true; }
+  return isOdd(n - 1);
+}
+
+fn isOdd(n) {
+  if (n == 0) { return false; }
+  return isEven(n - 1);
+}
+
+fn popcount(x) {
+  let n = x & 0x7fffffff;
+  let count = 0;
+  while (n > 0) {
+    if ((n & 1) == 1) { count = count + 1; }
+    n = n >> 1;
+  }
+  return count;
+}
+
+fn fact(n) {
+  if (n <= 1) { return 1; }
+  return n * fact(n - 1);
+}
+
+fn fib(n) {
+  if (n < 2) { return n; }
+  return fib(n - 1) + fib(n - 2);
+}
+
+fn ack(m, n) {
+  if (m == 0) { return n + 1; }
+  if (n == 0) { return ack(m - 1, 1); }
+  return ack(m - 1, ack(m, n - 1));
+}
+
+fn isPrime(n) {
+  if (n < 2) { return false; }
+  let d = 2;
+  while (d * d <= n) {
+    if (n % d == 0) { return false; }
+    d = d + 1;
+  }
+  return true;
+}
+
+fn nthPrime(k) {
+  let count = 0;
+  let candidate = 2;
+  while (true) {
+    if (isPrime(candidate)) {
+      count = count + 1;
+      if (count == k) { return candidate; }
+    }
+    candidate = candidate + 1;
+  }
+}
+
+fn collatzSteps(n) {
+  let steps = 0;
+  while (n != 1) {
+    if (n % 2 == 0) { n = n / 2; } else { n = 3 * n + 1; }
+    steps = steps + 1;
+  }
+  return steps;
+}
+
+fn shadow(g) {
+  let r = g;
+  {
+    let g = 7;
+    r = r + g;
+  }
+  return r;
+}
+
+fn square(v) { return v * v; }
+
+// ---- 主程序 ----
+print gcd(1071, 462);
+print isEven(30);
+print isOdd(30);
+print popcount(0);
+print popcount(255);
+print popcount(0x7fffffff);
+print fact(10);
+print fib(15);
+print ack(3, 3);
+print nthPrime(25);
+
+let gridSum = 0;
+let row = 0;
+while (row < 6) {
+  let col = 0;
+  while (col < 6) {
+    let cell = row * 6 + col;
+    gridSum = gridSum + (cell % 2 == 0 ? (cell & 3) : -(cell | 1));
+    col = col + 1;
+  }
+  row = row + 1;
+}
+print gridSum;
+
+let s = "";
+let j = 0;
+while (j < 4) {
+  s = s + (isEven(j) ? "E" : "O");
+  j = j + 1;
+}
+print s;
+
+let x = 0;
+print false && ((x = 1) == 1);
+print true || ((x = 2) == 2);
+print x;
+print (x = 5) + 1;
+print x;
+
+print fib(15) % 7 == 1 ? "lucky" : "plain";
+
+let counter = 0;
+while ((counter = counter + 1) < 5) { }
+print counter;
+
+let g = 100;
+print shadow(3);
+print g;
+
+print 1 + square(3) * 2 + square(2 + square(1));
+print -7 % 4;
+print -16 >> 2;
+print (5 % 3) + (-5 % 3);
+print 0x1f & 0x0f;
+print (1 << 10) | 3;
+print -1 & 0xff;
+
+let maxSteps = 0;
+let maxN = 0;
+let n = 1;
+while (n <= 1000) {
+  let steps = collatzSteps(n);
+  if (steps > maxSteps) { maxSteps = steps; maxN = n; }
+  n = n + 1;
+}
+print maxN;
+print maxSteps;
+
+fn triple(v) { return v * 3; }
+let acc = 0;
+let k = 1;
+while (k <= 10) {
+  acc = acc + (k % 2 == 0 ? triple(k) : k);
+  k = k + 1;
+}
+print acc;
