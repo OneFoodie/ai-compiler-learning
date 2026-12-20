@@ -82,19 +82,39 @@ class Lexer {
       case ')': addToken(TokenType::RIGHT_PAREN); break;
       case '{': addToken(TokenType::LEFT_BRACE); break;
       case '}': addToken(TokenType::RIGHT_BRACE); break;
+      case '[': addToken(TokenType::LEFT_BRACKET); break;
+      case ']': addToken(TokenType::RIGHT_BRACKET); break;
+      case '.': addToken(TokenType::DOT); break;
       case ',': addToken(TokenType::COMMA); break;
       case ';': addToken(TokenType::SEMICOLON); break;
-      case '+': addToken(TokenType::PLUS); break;
-      case '-': addToken(TokenType::MINUS); break;
-      case '*': addToken(TokenType::STAR); break;
-      case '%': addToken(TokenType::PERCENT); break;
+      case '+':
+        if (match('+')) addToken(TokenType::PLUS_PLUS);
+        else if (match('=')) addToken(TokenType::PLUS_EQUAL);
+        else addToken(TokenType::PLUS);
+        break;
+      case '-':
+        if (match('-')) addToken(TokenType::MINUS_MINUS);
+        else if (match('=')) addToken(TokenType::MINUS_EQUAL);
+        else if (match('>')) addToken(TokenType::ARROW);
+        else addToken(TokenType::MINUS);
+        break;
+      case '*':
+        addToken(match('=') ? TokenType::STAR_EQUAL : TokenType::STAR);
+        break;
+      case '%':
+        addToken(match('=') ? TokenType::PERCENT_EQUAL : TokenType::PERCENT);
+        break;
       case '?': addToken(TokenType::QUESTION); break;
       case ':': addToken(TokenType::COLON); break;
-      case '^': addToken(TokenType::CARET); break;
+      case '^':
+        addToken(match('=') ? TokenType::CARET_EQUAL : TokenType::CARET);
+        break;
       case '~': addToken(TokenType::TILDE); break;
       case '/':
         if (match('/')) {
           while (!isAtEnd() && peek() != '\n') advance();
+        } else if (match('=')) {
+          addToken(TokenType::SLASH_EQUAL);
         } else {
           addToken(TokenType::SLASH);
         }
@@ -107,26 +127,34 @@ class Lexer {
         break;
       case '<':
         if (match('<')) {
-          addToken(TokenType::LESS_LESS);
+          addToken(match('=') ? TokenType::LESS_LESS_EQUAL : TokenType::LESS_LESS);
         } else {
           addToken(match('=') ? TokenType::LESS_EQUAL : TokenType::LESS);
         }
         break;
       case '>':
         if (match('>')) {
-          addToken(TokenType::GREATER_GREATER);
+          addToken(match('=') ? TokenType::GREATER_GREATER_EQUAL
+                              : TokenType::GREATER_GREATER);
         } else {
           addToken(match('=') ? TokenType::GREATER_EQUAL : TokenType::GREATER);
         }
         break;
       case '&':
-        addToken(match('&') ? TokenType::AND_AND : TokenType::AMPERSAND);
+        if (match('&')) addToken(TokenType::AND_AND);
+        else if (match('=')) addToken(TokenType::AMPERSAND_EQUAL);
+        else addToken(TokenType::AMPERSAND);
         break;
       case '|':
-        addToken(match('|') ? TokenType::OR_OR : TokenType::PIPE);
+        if (match('|')) addToken(TokenType::OR_OR);
+        else if (match('=')) addToken(TokenType::PIPE_EQUAL);
+        else addToken(TokenType::PIPE);
         break;
       case '"':
         string();
+        break;
+      case '\'':
+        character();
         break;
       default:
         if (isDigit(c)) {
@@ -200,6 +228,46 @@ class Lexer {
       type = TokenType::NIL;
     }
     addToken(type);
+  }
+
+  void character() {
+    int value = 0;
+    int count = 0;
+    while (!isAtEnd() && peek() != '\'' && peek() != '\n') {
+      char ch = advance();
+      if (ch == '\\') {
+        if (isAtEnd() || peek() == '\n') break;
+        const int escLine = line_;
+        const int escCol = col_;
+        const char esc = advance();
+        switch (esc) {
+          case 'n': ch = '\n'; break;
+          case 't': ch = '\t'; break;
+          case 'r': ch = '\r'; break;
+          case '0': ch = '\0'; break;
+          case '\\': ch = '\\'; break;
+          case '\'': ch = '\''; break;
+          case '"': ch = '"'; break;
+          default:
+            diags_.error(escLine, escCol,
+                         std::string("未知字符转义 '\\") + esc + "'");
+            ch = esc;
+            break;
+        }
+      }
+      value = static_cast<unsigned char>(ch);
+      ++count;
+    }
+    if (peek() == '\'') {
+      advance();
+      if (count != 1) {
+        diags_.error(startLine_, startCol_, "字符字面量必须只包含一个字符");
+      }
+      addToken(TokenType::CHAR_LITERAL, static_cast<double>(value));
+    } else {
+      diags_.error(startLine_, startCol_, "未闭合的字符字面量");
+      addToken(TokenType::CHAR_LITERAL, static_cast<double>(value));
+    }
   }
 
   void string() {

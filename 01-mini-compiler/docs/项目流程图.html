@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01-mini-compiler · 项目内部功能流程图</title>
+<style>
+  :root{
+    --bg:#f4f7fb; --panel:#ffffff; --ink:#162033; --muted:#5d6b82; --line:#dbe4f0;
+    --blue:#2563eb; --blue-soft:#eaf1ff;
+    --teal:#0f9b8e; --teal-soft:#e6f8f5;
+    --violet:#6d47d9; --violet-soft:#f1ecff;
+    --amber:#c27803; --amber-soft:#fff5df;
+    --rose:#c2415b; --rose-soft:#ffedf1;
+    --green:#16865a; --green-soft:#e8f8f0;
+    --shadow:0 12px 30px rgba(27,45,80,.10);
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:
+      radial-gradient(1100px 500px at 10% -10%, #e3edff 0%, transparent 60%),
+      radial-gradient(900px 450px at 100% 0%, #e8fbf7 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    line-height:1.55;
+  }
+  header{
+    background:linear-gradient(120deg,#101c35 0%,#172c55 55%,#134b5c 100%);
+    color:#fff; padding:28px 34px 24px; position:relative; overflow:hidden;
+  }
+  header::after{
+    content:""; position:absolute; right:-80px; top:-90px; width:360px; height:360px;
+    border-radius:50%; background:radial-gradient(circle,#48d7ff55,transparent 65%);
+    pointer-events:none;
+  }
+  header h1{margin:0 0 6px; font-size:26px; letter-spacing:.3px}
+  header p{margin:0; color:#c9d7ef; font-size:13.5px; max-width:980px}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+  .chip{
+    font-size:12px; padding:4px 10px; border-radius:999px;
+    background:rgba(255,255,255,.11); border:1px solid rgba(255,255,255,.18); color:#eaf3ff;
+  }
+  .toolbar{
+    display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+    padding:14px 34px; background:#ffffffcc; backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line); position:sticky; top:0; z-index:10;
+  }
+  .toolbar .label{font-size:12px; color:var(--muted); margin-right:4px}
+  .filter-btn{
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:6px 12px; border-radius:999px; cursor:pointer; font-size:12.5px;
+    transition:all .15s ease;
+  }
+  .filter-btn:hover{border-color:#a9bfe6; color:var(--blue)}
+  .filter-btn.active{background:var(--ink); color:#fff; border-color:var(--ink)}
+  .filter-btn .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  main{
+    display:grid; grid-template-columns:minmax(0,1fr) 410px; gap:20px;
+    padding:20px 34px 34px; align-items:start;
+  }
+  .canvas{
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:20px 20px 16px; overflow:hidden;
+  }
+  .canvas-head{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px}
+  .canvas-head h2{margin:0; font-size:16px}
+  .hint{font-size:12px; color:var(--muted)}
+  .scroll{overflow-x:auto; padding-bottom:8px}
+  .pipeline{
+    display:flex; align-items:stretch; min-width:1180px; gap:0;
+  }
+  .node-wrap{display:flex; align-items:center; flex:1 1 0; min-width:0}
+  .node-wrap:last-child{flex:0 0 190px}
+  .node{
+    width:100%; min-height:142px; background:#fff; border:1.5px solid var(--line);
+    border-radius:14px; padding:12px 12px 10px; cursor:pointer; position:relative;
+    transition:all .16s ease; text-align:left;
+  }
+  .node:hover{transform:translateY(-2px); border-color:#adc4ee; box-shadow:0 8px 18px rgba(37,99,235,.12)}
+  .node.active{border-color:var(--blue); box-shadow:0 0 0 3px #2563eb22, 0 10px 22px rgba(37,99,235,.15)}
+  .node.dim{opacity:.28; filter:grayscale(.5)}
+  .node .top{display:flex; align-items:center; gap:7px; margin-bottom:6px}
+  .badge{
+    width:22px; height:22px; border-radius:7px; display:grid; place-items:center;
+    color:#fff; font-size:11px; font-weight:700; flex:none;
+  }
+  .node h3{margin:0; font-size:13.5px; line-height:1.3}
+  .node .sub{font-size:11.5px; color:var(--muted); margin-bottom:7px}
+  .node ul{margin:0; padding-left:16px; font-size:11.5px; color:#33425c}
+  .node li{margin:2px 0}
+  .node .file{margin-top:8px; font-size:10.5px; color:#73829a; font-family:Consolas,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .arrow{
+    flex:0 0 30px; height:2px; background:linear-gradient(90deg,#b9c9e6,#7ea1dd);
+    position:relative; margin:0 2px;
+  }
+  .arrow::after{
+    content:""; position:absolute; right:-1px; top:-4px;
+    border-left:8px solid #7ea1dd; border-top:5px solid transparent; border-bottom:5px solid transparent;
+  }
+  .lane{
+    margin-top:18px; border-radius:14px; padding:12px 14px; border:1px dashed #e2b6be;
+    background:linear-gradient(90deg,#fff7f9,#fffdfd);
+  }
+  .lane-title{font-size:12px; font-weight:700; color:var(--rose); margin-bottom:8px; display:flex; align-items:center; gap:6px}
+  .error-flow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:#4a3340}
+  .pill{
+    background:#fff; border:1px solid #efc6cf; border-radius:999px; padding:4px 10px;
+    color:#9f2f48; font-family:Consolas,monospace; font-size:11px;
+  }
+  .dash{color:#d48a99; font-weight:700}
+  .support{
+    margin-top:16px; display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+  }
+  .support .node{min-height:118px; background:#fbfdff}
+  .support .node h3{font-size:12.8px}
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:14px; font-size:11.5px; color:var(--muted)}
+  .legend span{display:flex; align-items:center; gap:5px}
+  .swatch{width:10px; height:10px; border-radius:3px; display:inline-block}
+  aside{
+    position:sticky; top:74px; background:var(--panel); border:1px solid var(--line);
+    border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;
+  }
+  .detail-head{padding:18px 18px 14px; border-bottom:1px solid var(--line); background:linear-gradient(180deg,#fafcff,#fff)}
+  .detail-head .kicker{font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--blue); margin-bottom:5px}
+  .detail-head h2{margin:0 0 5px; font-size:18px}
+  .detail-head p{margin:0; font-size:12.5px; color:var(--muted)}
+  .detail-body{padding:14px 18px 20px; max-height:70vh; overflow:auto}
+  .detail-body h4{margin:14px 0 6px; font-size:12.5px; color:#1f3e72; display:flex; align-items:center; gap:6px}
+  .detail-body h4:first-child{margin-top:0}
+  .detail-body ul{margin:0; padding-left:18px; font-size:12.5px; color:#33425c}
+  .detail-body li{margin:4px 0}
+  .code-line{
+    font-family:Consolas,monospace; font-size:11.5px; background:#f4f7fc; border:1px solid #e3ebf6;
+    border-radius:7px; padding:7px 9px; color:#263957; margin:5px 0; white-space:pre-wrap;
+  }
+  .tag-row{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px}
+  .tag{font-size:11px; padding:2px 8px; border-radius:999px; background:var(--blue-soft); color:var(--blue); font-family:Consolas,monospace}
+  .kv{display:grid; grid-template-columns:82px 1fr; gap:5px 8px; font-size:12px; color:#33425c}
+  .kv b{color:#5b6c86; font-weight:600}
+  code{font-family:Consolas,monospace; font-size:11.5px; background:#f1f5fb; padding:1px 4px; border-radius:4px; color:#27436f}
+  footer{padding:0 34px 26px; color:#7b88a0; font-size:11.5px}
+  @media (max-width:1120px){
+    main{grid-template-columns:1fr}
+    aside{position:static}
+    .detail-body{max-height:none}
+  }
+  @media (max-width:720px){
+    header,.toolbar,main,footer{padding-left:16px; padding-right:16px}
+    .support{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>01-mini-compiler · 内部功能与设计流程图</h1>
+  <p>从源码文本到栈式虚拟机执行的完整编译器链路：CLI → Lexer → Parser(AST) → Resolver → Compiler(字节码 IR) → VM，以及贯穿全链路的 Value / Diagnostics / Tests 支撑模块。点击任意节点查看该模块的设计思路与实现方法。</p>
+  <div class="chips">
+    <span class="chip">C++17 · CMake</span>
+    <span class="chip">5 个执行阶段 + 3 个支撑模块</span>
+    <span class="chip">32 个 OpCode</span>
+    <span class="chip">72 个单元测试</span>
+    <span class="chip">错误统一 file:line:col</span>
+  </div>
+</header>
+
+<div class="toolbar">
+  <span class="label">视图过滤</span>
+  <button class="filter-btn active" data-filter="all">全部</button>
+  <button class="filter-btn" data-filter="front"><span class="dot" style="background:var(--blue)"></span>前端（词法/语法）</button>
+  <button class="filter-btn" data-filter="sem"><span class="dot" style="background:var(--violet)"></span>语义与 IR</button>
+  <button class="filter-btn" data-filter="runtime"><span class="dot" style="background:var(--teal)"></span>运行时</button>
+  <button class="filter-btn" data-filter="support"><span class="dot" style="background:var(--amber)"></span>支撑模块</button>
+</div>
+
+<main>
+  <section class="canvas">
+    <div class="canvas-head">
+      <h2>主执行流水线</h2>
+      <span class="hint">点击卡片查看详情 · 横向可滚动</span>
+    </div>
+
+    <div class="scroll">
+      <div class="pipeline" id="pipeline">
+        <div class="node-wrap">
+          <button class="node" data-node="cli" data-group="front">
+            <div class="top"><span class="badge" style="background:#334155">0</span><h3>入口 / CLI</h3></div>
+            <div class="sub">参数解析 · 文件读取 · 管线编排</div>
+            <ul><li>读取 .mini 源码</li><li>串起各阶段并检查诊断</li><li>退出码 0 / 1 / 2</li></ul>
+            <div class="file">src/main.cpp · version.cpp</div>
+          </button>
+        </div>
+        <div class="arrow"></div>
+
+        <div class="node-wrap">
+          <button class="node" data-node="lexer" data-group="front">
+            <div class="top"><span class="badge" style="background:var(--blue)">1</span><h3>词法分析 Lexer</h3></div>
+            <div class="sub">字符流 → Token 流</div>
+            <ul><li>关键字 / 标识符 / 数字</li><li>0x 十六进制 / 字符串转义</li><li>// 注释、行列号跟踪</li></ul>
+            <div class="file">include/mini/token.h · src/lexer.cpp</div>
+          </button>
+        </div>
+        <div class="arrow"></div>
+
+        <div class="node-wrap">
+          <button class="node" data-node="parser" data-group="front">
+            <div class="top"><span class="badge" style="background:var(--blue)">2</span><h3>语法分析 Parser</h3></div>
+            <div class="sub">Token 流 → AST</div>
+            <ul><li>递归下降 + 14 级优先级</li><li>语句 / 顶层 fn / 块 / 控制流</li><li>panic-mode 错误同步恢复</li></ul>
+            <div class="file">include/mini/ast.h · src/parser.cpp</div>
+          </button>
+        </div>
+        <div class="arrow"></div>
+
+        <div class="node-wrap">
+          <button class="node" data-node="resolver" data-group="sem">
+            <div class="top"><span class="badge" style="background:var(--violet)">3</span><h3>语义分析 Resolver</h3></div>
+            <div class="sub">名称解析 · 作用域 · 静态检查</div>
+            <ul><li>全局 / 块级局部槽位</li><li>函数预收集（相互递归）</li><li>参数个数 / return 检查</li></ul>
+            <div class="file">src/resolver.cpp</div>
+          </button>
+        </div>
+        <div class="arrow"></div>
+
+        <div class="node-wrap">
+          <button class="node" data-node="compiler" data-group="sem">
+            <div class="top"><span class="badge" style="background:var(--violet)">4</span><h3>字节码生成 Compiler</h3></div>
+            <div class="sub">AST → Module / Chunk</div>
+            <ul><li>表达式三地址化 → 栈式指令</li><li>if/while 跳转回填</li><li>短路 && || 与三目</li></ul>
+            <div class="file">src/compiler.cpp · src/chunk.cpp</div>
+          </button>
+        </div>
+        <div class="arrow"></div>
+
+        <div class="node-wrap">
+          <button class="node" data-node="module" data-group="sem">
+            <div class="top"><span class="badge" style="background:#475569">5</span><h3>字节码 IR（Module）</h3></div>
+            <div class="sub">Instruction · Chunk · Function</div>
+            <ul><li>32 个栈式 OpCode</li><li>常量池 + 指令 (op,a,b,line,col)</li><li>disassemble golden test</li></ul>
+            <div class="file">include/mini/chunk.h</div>
+          </button>
+        </div>
+        <div class="arrow"></div>
+
+        <div class="node-wrap">
+          <button class="node" data-node="vm" data-group="runtime">
+            <div class="top"><span class="badge" style="background:var(--teal)">6</span><h3>虚拟机 VM</h3></div>
+            <div class="sub">取指 · 值栈 · 调用帧</div>
+            <ul><li>switch 分发 29 个 OpCode</li><li>CALL/RETURN 栈帧（上限 256）</li><li>运行时错误 + 调用栈 trace</li></ul>
+            <div class="file">include/mini/vm.h · src/vm.cpp</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lane">
+      <div class="lane-title">↯ 统一错误处理通道（贯穿前端 / 语义 / 虚拟机）</div>
+      <div class="error-flow">
+        <span class="pill">Lexer 词法错误（继续扫描）</span><span class="dash">→</span>
+        <span class="pill">Parser 语法错误（synchronize）</span><span class="dash">→</span>
+        <span class="pill">Resolver 语义错误</span><span class="dash">→</span>
+        <span class="pill">VM 运行时错误 + 调用栈</span><span class="dash">→</span>
+        <span class="pill" style="background:#fff0f3;border-color:#d98c9e;color:#8a1f3c">DiagnosticSink → stderr：file:line:col: error: ...</span>
+      </div>
+    </div>
+
+    <div class="canvas-head" style="margin-top:18px; margin-bottom:10px">
+      <h2>支撑模块（横向被各阶段依赖）</h2>
+      <span class="hint">数据结构 / 基础设施 / 测试</span>
+    </div>
+    <div class="support">
+      <button class="node" data-node="value" data-group="support">
+        <div class="top"><span class="badge" style="background:var(--amber)">V</span><h3>Value 与 Literal 类型系统</h3></div>
+        <div class="sub">动态类型值表示</div>
+        <ul><li>variant&lt;Nil, bool, double, string&gt;</li><li>等值比较 / 类型名 / 打印格式</li></ul>
+        <div class="file">include/mini/value.h · src/value.cpp</div>
+      </button>
+      <button class="node" data-node="diag" data-group="support">
+        <div class="top"><span class="badge" style="background:var(--rose)">D</span><h3>Diagnostics 错误收集</h3></div>
+        <div class="sub">统一诊断与渲染</div>
+        <ul><li>Diagnostic{line,col,message}</li><li>DiagnosticSink 收集 / hasErrors</li></ul>
+        <div class="file">include/mini/diagnostic.h · src/diagnostic.cpp</div>
+      </button>
+      <button class="node" data-node="tests" data-group="support">
+        <div class="top"><span class="badge" style="background:var(--green)">T</span><h3>测试与构建工程</h3></div>
+        <div class="sub">72 个单测 + CMake 脚本</div>
+        <ul><li>各阶段独立单测 + golden</li><li>boundary_test 正常/临界/异常矩阵</li></ul>
+        <div class="file">CMakeLists.txt · tests/ · build.cmd</div>
+      </button>
+    </div>
+
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--blue)"></i>前端</span>
+      <span><i class="swatch" style="background:var(--violet)"></i>语义 / IR</span>
+      <span><i class="swatch" style="background:var(--teal)"></i>运行时</span>
+      <span><i class="swatch" style="background:var(--amber)"></i>支撑模块</span>
+      <span><i class="swatch" style="background:var(--rose)"></i>错误通道</span>
+    </div>
+  </section>
+
+  <aside>
+    <div class="detail-head">
+      <div class="kicker" id="detailKicker">OVERVIEW</div>
+      <h2 id="detailTitle">设计总览</h2>
+      <p id="detailSub">点击左侧任意节点，查看该模块的职责、设计思路、实现方法与边界处理。</p>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </aside>
+</main>
+
+<footer>01-mini-compiler · 文档：docs/需求设计文档.md · 流程图由源码头文件与实现结构整理生成</footer>
+
+<script>
+const INFO = {
+  overview: {
+    kicker:"OVERVIEW", title:"设计总览", sub:"从源码到执行的单向流水线，每阶段只依赖前一阶段产物，错误统一汇总。",
+    tags:["C++17","AST","栈式 VM","72 tests"],
+    sections:[
+      {h:"核心设计原则", items:[
+        "保持简单：Value 用 std::variant，AST 用 std::variant + unique_ptr，指令用结构化 Instruction 而不是字节流编码。",
+        "分层隔离：Lexer 只产出 Token；Parser 只产出 AST；Resolver 只标注名称绑定；Compiler 只做 AST→字节码；VM 只执行字节码。",
+        "错误不靠异常控制流：统一 DiagnosticSink 收集，词法继续扫描、语法 panic-mode 同步、语义收集多项错误、运行时立即中止并附调用栈。",
+        "测试先行：每层独立单测，M4 用反汇编 golden test 锁定指令序列，M5 端到端 + 压力测试 + 边界矩阵。"
+      ]},
+      {h:"数据流产物", items:[
+        "源文件文本 → Token 流（带 lexeme / literal / line / col）",
+        "Token 流 → AST（Expr / Stmt / FunctionDecl / Program，语义阶段写回 slot / isGlobal / functionIndex）",
+        "AST → Module（main Chunk + 每个 Function 的 Chunk + 常量池）",
+        "Module → VM 执行结果 / 运行时诊断"
+      ]},
+      {h:"操作提示", items:["点击流程图卡片切换右侧详情；顶部过滤按钮可按阶段聚焦。"]}
+    ]
+  },
+  cli: {
+    kicker:"STAGE 0 · DRIVER", title:"入口 / CLI", sub:"负责参数解析、读取源码、串联编译器各阶段并映射退出码。",
+    tags:["src/main.cpp","version.h"],
+    sections:[
+      {h:"设计思路", items:[
+        "程序入口保持薄：只做 I/O 与阶段编排，不承载语言逻辑。",
+        "按阶段顺序调用并短路：Lexer → Parser → Resolver → Compiler → VM，任一阶段 diags.hasErrors() 则不再进入下一阶段。",
+        "退出码约定：0 成功；1 编译期（词法/语法/语义）错误；2 运行时错误。"
+      ]},
+      {h:"实现方法", items:[
+        "读取命令行参数中的源文件路径，打开文件读入完整字符串；文件失败直接报告并返回非零。",
+        "依次调用 tokenize()、parse()、resolve()、compile()、run()；编译成功后可输出反汇编文本辅助调试。",
+        "version.cpp 提供版本字符串用于 --version/帮助信息。"
+      ]},
+      {h:"关键边界", items:["参数缺失、文件不存在、读取失败；空源码最终表现为只有 EOF Token 与隐式返回。"]}
+    ]
+  },
+  lexer: {
+    kicker:"STAGE 1 · FRONTEND", title:"词法分析 Lexer", sub:"扫描字符流，按最长匹配生成带行列号的 Token 序列。",
+    tags:["tokenize()","Token","DiagnosticSink"],
+    sections:[
+      {h:"设计思路", items:[
+        "一个字符一个字符 forward 扫描，advance() 统一维护 line / col，确保每个 Token 和错误都能定位到源码位置。",
+        "最长匹配：先识别双字符运算符（== != <= >= << >> && ||），再识别单字符；关键字使用查表。",
+        "错误后继续扫描：非法字符、未闭合字符串、非法转义、非法十六进制都记录诊断但不终止，便于一次报告多个词法错误。"
+      ]},
+      {h:"实现方法", items:[
+        "tokenize(source, diags)：循环 scanToken() 直到 END_OF_FILE；跳过空白与 // 行注释。",
+        "字面量：number() 支持十进制与 0x 十六进制整数，保存 double；string() 处理 \\n \\t \\\" \\\\ 等转义；identifier() 匹配关键字或 IDENTIFIER。",
+        "Token 结构：{type, lexeme, line, col, Literal = variant<monostate,double,string>}；tokenTypeName() 用于诊断输出。",
+        "行列号：支持 CRLF，记录 Token 起始位置；错误记录起点或错误字符位置。"
+      ]},
+      {h:"关键边界", items:["0x 后无有效十六进制位、字符串 EOF 未闭合、未知转义、非法字符；数字末尾紧邻标识符等边界行为由 lexer_test 与 boundary_test 锁定。"]}
+    ]
+  },
+  parser: {
+    kicker:"STAGE 2 · FRONTEND", title:"语法分析 Parser", sub:"递归下降构造 AST，覆盖表达式、语句、控制流与顶层函数声明。",
+    tags:["parse()","Expr/Stmt variant","panic-mode"],
+    sections:[
+      {h:"设计思路", items:[
+        "按文法分层递归下降，每个优先级一个函数，天然表达左结合；赋值与三目右结合单独处理。",
+        "AST 使用 variant 节点 + std::visit / Overloaded 辅助分派，避免复杂 visitor 类层次。",
+        "语句强制块作用域（if/while/fn 体必须 {}）；错误通过 panic-mode synchronize 跳到 ; 或 } 或下一条语句起点，避免连锁报错。"
+      ]},
+      {h:"实现方法", items:[
+        "表达式链：assignment → conditional → logicOr → logicAnd → bitwiseOr → bitwiseXor → bitwiseAnd → equality → comparison → shift → term → factor → unary → call → primary。",
+        "语句：varDeclaration(let)、printStatement、expressionStatement、blockStatement、ifStatement(else if 复用 else 分支)、whileStatement、returnStatement、functionDeclaration(fn)。",
+        "AST 节点：Number/String/Bool/Nil/Variable/Unary/Binary/Assign/Conditional/Call/Grouping Expr；Let/Print/Expr/Block/If/While/Return Stmt；Program 保存顶层语句与函数声明。",
+        "辅助：check()/match()/consume()/advance()/synchronize()；诊断带 Token 的 line/col。"
+      ]},
+      {h:"关键边界", items:["缺少右括号/分号/花括号、非法赋值目标、else 分支中裸赋值需加括号、空语句与嵌套块；由 parser_test 与 boundary_test 验证。"]}
+    ]
+  },
+  resolver: {
+    kicker:"STAGE 3 · SEMANTICS", title:"语义分析 Resolver", sub:"建立作用域与符号表，把变量/函数名字解析成槽位与函数索引，并做静态检查。",
+    tags:["resolve()","scopes_","FunctionInfo"],
+    sections:[
+      {h:"设计思路", items:[
+        "先做全局函数预收集：所有顶层 fn 先行登记（名称、参数个数、入口索引），从而支持先调用后声明与相互递归。",
+        "变量解析结果直接写回 AST 节点（slot / isGlobal / functionIndex），编译阶段不再做名称查找。",
+        "主程序与每个函数拥有独立局部槽位空间；函数体可读取任意全局变量，但局部变量互不干扰。"
+      ]},
+      {h:"实现方法", items:[
+        "作用域栈：enterScope()/exitScope() 维护块级作用域，支持遮蔽；查找从最内层向外层，找不到再查 globals_。",
+        "声明：let 检查当前作用域重复声明，分配下一个 slot；全局变量写入 globals_ 与 Program 的 globalNames/globalCount。",
+        "函数检查：FunctionDecl 参数占槽 0..arity-1；记录 returnDepth 检查 return 只在函数体内；调用表达式校验函数存在与参数个数一致。",
+        "错误检查：未定义变量/函数、重复声明变量/参数/函数、函数与全局变量同名、参数个数不匹配、函数外 return、let x = x 自引用等。"
+      ]},
+      {h:"关键边界", items:["跨作用域遮蔽、相互递归、函数递归调用、参数与局部同名冲突；由 resolver_test 覆盖。"]}
+    ]
+  },
+  compiler: {
+    kicker:"STAGE 4 · IR", title:"字节码生成 Compiler", sub:"把已标注绑定的 AST 编译为结构化栈式字节码 Module。",
+    tags:["compile()","Chunk.emit()","跳转回填"],
+    sections:[
+      {h:"设计思路", items:[
+        "栈式求值：表达式递归编译后结果留在栈顶，二元运算弹出两个操作数压回结果，符合简单虚拟机模型。",
+        "控制流跳转采用回填（backpatching）：先发 JUMP / JUMP_IF_FALSE 占位 a=-1，编译完分支/循环体后用当前 codeSize() patch 目标绝对指令下标。",
+        "逻辑短路 && || 与三目 ?: 都用 JUMP_IF_FALSE + JUMP 实现未选中分支不求值；赋值表达式 SET_LOCAL/SET_GLOBAL 保留栈顶作为表达式结果。",
+        "跳转目标使用绝对指令下标，Instruction 记录 line/col 用于运行时错误定位；结构上独立 Chunk 便于反汇编与 golden test。"
+      ]},
+      {h:"实现方法", items:[
+        "compile(program)：先编译 main 顶层语句（自动补隐式 NIL + RETURN），再为每个 FunctionDecl 生成 Function{name,arity,localCount,chunk}，函数体末尾同样补 NIL + RETURN。",
+        "compileStmt：Let（编译初始化表达式 → SET_* → POP）、Print、ExprStmt(POP)、Block（顺序）、If/Else（JUMP_IF_FALSE / JUMP 回填）、While（记录 loopStart 与退出 JUMP 回填）、Return。",
+        "compileExpr：常量入常量池 CONSTANT；变量 GET_*；赋值 SET_* 保留栈顶；算术/比较/位运算直接对应 OpCode；调用按顺序压入实参后 CALL(a=函数下标,b=实参个数)；字符串 + 在 VM 中根据值类型分派。",
+        "常量折叠/去重：Chunk::addConstant 复用相同常量下标；emit() 返回指令下标；patch(index,target) 改写跳转目标。"
+      ]},
+      {h:"关键边界", items:["65535/索引范围、负数与十六进制字面量、空函数体隐式 nil、循环条件为假时 0 次执行、嵌套循环回填；compiler_test 用反汇编 golden 锁定。"]}
+    ]
+  },
+  module: {
+    kicker:"STAGE 5 · IR FORMAT", title:"字节码 IR：Module / Function / Chunk", sub:"结构化指令表示：opcode + a + b + 源码行列号，配合常量池与反汇编。",
+    tags:["OpCode ×32","Instruction","disassemble()"],
+    sections:[
+      {h:"设计思路", items:[
+        "不用字节流编码，而是 Instruction{op,a,b,line,col} 结构体，方便调试、反汇编与测试断言。",
+        "Chunk 拥有自己的常量池与指令数组；Module 聚合 main Chunk、函数表（函数索引即下标）、全局表与全局计数。",
+        "OpCode 覆盖常量/变量/算术/比较/位运算/控制流/调用/打印/栈清理，足够支撑完整语言子集。"
+      ]},
+      {h:"实现方法", items:[
+        "OpCode 列表（32 项）：CONSTANT, NIL, TRUE, FALSE, GET_LOCAL, SET_LOCAL, GET_GLOBAL, SET_GLOBAL, ADD, SUBTRACT, MULTIPLY, DIVIDE, MODULO, NEGATE, NOT, BITWISE_NOT, EQUAL, GREATER, GREATER_EQUAL, LESS, LESS_EQUAL, BITWISE_AND, BITWISE_OR, BITWISE_XOR, SHIFT_LEFT, SHIFT_RIGHT, JUMP, JUMP_IF_FALSE, CALL, RETURN, PRINT, POP。",
+        "Chunk::addConstant(Value) 返回常量下标；Chunk::emit(op,line,col,a,b) 追加指令并返回下标；disassemble(module) 输出可读指令序列。",
+        "Function{name,arity,localCount,chunk}；Module{functions,main,globalCount,localCount,globals}。"
+      ]},
+      {h:"关键边界", items:["常量池下标与函数下标越界在 VM 中有运行时检查；反汇编格式被 golden test 锁定。"]}
+    ]
+  },
+  vm: {
+    kicker:"STAGE 6 · RUNTIME", title:"虚拟机 VM", sub:"栈式取指分发执行 Module，维护值栈、调用帧与运行时诊断。",
+    tags:["run()","CallFrame","256 frames"],
+    sections:[
+      {h:"设计思路", items:[
+        "经典栈式 VM：值栈 + frames 向量 + 当前帧 ip；每步取 Instruction 并 switch 分发。",
+        "CALL 约定：实参先压栈，argBase = stack.size() - argc 作为新帧 slotBase；其余槽位补 nil；帧记录 chunk 指针、ip、slotBase、functionIndex。",
+        "RETURN 回收：弹出结果、把栈缩回 slotBase、弹出调用帧、再把结果压回调用者栈；主帧 ip 越界正常结束。",
+        "运行时错误统一通过 DiagnosticSink 输出，并沿 frames 反向打印调用栈（最内层 → main），最大调用深度 256。"
+      ]},
+      {h:"实现方法", items:[
+        "run(module, diags)：初始化 stack_ 为 module.localCount 个 nil，压入 main CallFrame；主循环取指、按 opcode 分派。",
+        "变量/常量：CONSTANT 读常量池、NIL/TRUE/FALSE 压值、GET/SET_LOCAL 用 slotBase+slot、GET/SET_GLOBAL 访问 globals_ 数组。",
+        "算术/取模：ADD 同时处理数值相加与字符串拼接；DIVIDE 检查除零；MODULO 使用 fmod 并检查非法值；NEGATE 检查数值；比较按 double 或值相等性。",
+        "位运算：按 int32 截断并做范围/整数值检查，移位检查 0..31 与移位量；逻辑 NOT 按 truthiness；PRINT 调用 toString 输出。",
+        "调用：CALL 检查函数下标、实参个数、调用深度上限 256；RETURN 恢复调用者；错误时附带当前指令 line/col 与调用栈 trace。"
+      ]},
+      {h:"关键边界", items:["除零、负数取模、非数值算术、位运算越界、移位量非法、调用参数不足、调用深度超过 256、函数缺省返回 nil；由 vm_test 与 boundary_test 覆盖。"]}
+    ]
+  },
+  value: {
+    kicker:"SUPPORT · TYPES", title:"Value 与 Literal 类型系统", sub:"动态类型值表示与打印/比较辅助函数，被 Lexer、Compiler、VM 共用。",
+    tags:["std::variant","Nil/bool/double/string"],
+    sections:[
+      {h:"设计思路", items:[
+        "迷你语言为动态类型：Number 统一 double，Bool、String、Nil 四类值；用 std::variant 零依赖表达。",
+        "字面量 Token 使用 Literal = variant<monostate,double,string> 与 Value 分离，避免词法阶段引入运行时语义。",
+        "数值打印做精度处理：|x| < 1e15 的整数值按整数输出，避免 30 显示成 30.000000。"
+      ]},
+      {h:"实现方法", items:[
+        "value.h：struct Nil；using Value = std::variant<Nil, bool, double, std::string>；isNil/isBool/isNumber/isString 类型判断。",
+        "辅助函数：valuesEqual(a,b)（跨类型安全比较）、typeName(v)、toString(v)（输出格式）。",
+        "Literal 定义在 token.h；Parser 将 Literal 转成 NumberExpr/StringExpr/BoolExpr/NilExpr。"
+      ]},
+      {h:"关键边界", items:["NaN/Inf、-0.0、大整数精度边界、字符串含转义/中文；由 value_test 与 boundary_test 覆盖。"]}
+    ]
+  },
+  diag: {
+    kicker:"SUPPORT · ERRORS", title:"Diagnostics 错误收集", sub:"全阶段统一的错误结构、收集器与渲染器。",
+    tags:["Diagnostic","DiagnosticSink"],
+    sections:[
+      {h:"设计思路", items:[
+        "错误不使用异常控制流程：各阶段把错误写入 DiagnosticSink，主流程通过 diags.hasErrors() 决定是否继续。",
+        "统一格式 file:line:col: error: message，前端错误尽量一次报告多条；运行时错误立即中止并附调用栈。"
+      ]},
+      {h:"实现方法", items:[
+        "Diagnostic{line, col, message}（以及可选阶段/类别信息）；DiagnosticSink::addDiagnostic / hasErrors / diagnostics 列表。",
+        "main.cpp 统一渲染并映射退出码；Lexer/Parser/Resolver/VM 都持有同一个 DiagnosticSink 引用。",
+        "VM 额外在错误时打印 frames 中的函数名与行号，形成调用栈 trace。"
+      ]},
+      {h:"关键边界", items:["多错误收集顺序、行列号与源码一致、错误后阶段短路；见各层错误测试与 boundary_test。"]}
+    ]
+  },
+  tests: {
+    kicker:"SUPPORT · ENGINEERING", title:"测试与构建工程", sub:"轻量测试框架、CMake 构建脚本与 72 个单元测试锁定每层行为。",
+    tags:["test_framework.h","72 tests","CMake"],
+    sections:[
+      {h:"设计思路", items:[
+        "零外部依赖轻量测试框架：TEST / CHECK_TRUE / CHECK_FALSE / CHECK_EQ 宏，离线可用。",
+        "每层独立可测：值类型、词法、语法、语义、Compiler 反汇编 golden、VM 端到端、边界矩阵各自成文件。",
+        "示例程序作为冒烟验证：hello / variables / expressions / stress 覆盖递归、相互递归、嵌套循环、位运算、三目、短路、赋值表达式、字符串拼接。"
+      ]},
+      {h:"实现方法", items:[
+        "tests/test_framework.h：registry + failureCount + runAll；test_main.cpp 统一运行。",
+        "测试分组：value_test、lexer_test、parser_test、resolver_test、compiler_test（含 disassembly golden）、vm_test、boundary_test（正常/临界/异常/全分支矩阵）、smoke_test。",
+        "构建：CMakeLists.txt 将核心库编为 mini_core，mini 与 mini_tests 链接；build.ps1/build.cmd 自动定位 VS 自带 CMake 并执行 ctest。"
+      ]},
+      {h:"关键边界", items:["最大调用深度 256 临界值、INT32_MIN/MAX、移位 32/-1、大整数打印、所有错误分支；由 boundary_test 锁定。"]}
+    ]
+  }
+};
+
+const detailKicker = document.getElementById("detailKicker");
+const detailTitle = document.getElementById("detailTitle");
+const detailSub = document.getElementById("detailSub");
+const detailBody = document.getElementById("detailBody");
+const nodes = [...document.querySelectorAll(".node")];
+const filterBtns = [...document.querySelectorAll(".filter-btn")];
+
+function render(id){
+  const d = INFO[id] || INFO.overview;
+  detailKicker.textContent = d.kicker;
+  detailTitle.textContent = d.title;
+  detailSub.textContent = d.sub;
+  let html = "";
+  if(d.tags && d.tags.length){
+    html += `<div class="tag-row">${d.tags.map(t=>`<span class="tag">${t}</span>`).join("")}</div>`;
+  }
+  for(const sec of d.sections){
+    html += `<h4>◈ ${sec.h}</h4><ul>${sec.items.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  }
+  detailBody.innerHTML = html;
+}
+
+function selectNode(id){
+  nodes.forEach(n=>n.classList.toggle("active", n.dataset.node === id));
+  render(id);
+}
+
+nodes.forEach(n=>{
+  n.addEventListener("click", ()=>selectNode(n.dataset.node));
+});
+
+filterBtns.forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    filterBtns.forEach(b=>b.classList.toggle("active", b===btn));
+    const f = btn.dataset.filter;
+    nodes.forEach(n=>{
+      if(f==="all"){ n.classList.remove("dim"); return; }
+      n.classList.toggle("dim", n.dataset.group !== f);
+    });
+  });
+});
+
+render("overview");
+</script>
+</body>
+</html>

@@ -23,6 +23,10 @@ add_library(mini_core
   src/chunk.cpp
   src/compiler.cpp
   src/vm.cpp
+  src/c_parser.cpp
+  src/c_typecheck.cpp
+  src/x64_codegen.cpp
+  src/x64_native.cpp
 )
 target_include_directories(mini_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -42,6 +46,7 @@ add_executable(mini_tests
   tests/compiler_test.cpp
   tests/vm_test.cpp
   tests/boundary_test.cpp
+  tests/c_frontend_test.cpp
 )
 target_include_directories(mini_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 target_compile_definitions(mini_tests PRIVATE MINI_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")

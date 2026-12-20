@@ -39,6 +39,38 @@ const char* opCodeName(OpCode op) {
     case OpCode::CALL: return "CALL";
     case OpCode::RETURN: return "RETURN";
     case OpCode::PRINT: return "PRINT";
+    case OpCode::PRINTF: return "PRINTF";
+    case OpCode::C_CAST: return "C_CAST";
+    case OpCode::C_TRUTHY: return "C_TRUTHY";
+    case OpCode::C_IADD: return "C_IADD";
+    case OpCode::C_ISUB: return "C_ISUB";
+    case OpCode::C_IMUL: return "C_IMUL";
+    case OpCode::C_IDIV: return "C_IDIV";
+    case OpCode::C_IMOD: return "C_IMOD";
+    case OpCode::C_IAND: return "C_IAND";
+    case OpCode::C_IOR: return "C_IOR";
+    case OpCode::C_IXOR: return "C_IXOR";
+    case OpCode::C_ISHL: return "C_ISHL";
+    case OpCode::C_ISHR: return "C_ISHR";
+    case OpCode::C_INEG: return "C_INEG";
+    case OpCode::C_INOT: return "C_INOT";
+    case OpCode::C_ICMP: return "C_ICMP";
+    case OpCode::C_ENTER_GLOBALS: return "C_ENTER_GLOBALS";
+    case OpCode::C_GLOBAL_ADDR: return "C_GLOBAL_ADDR";
+    case OpCode::C_ENTER_FRAME: return "C_ENTER_FRAME";
+    case OpCode::C_LEAVE_FRAME: return "C_LEAVE_FRAME";
+    case OpCode::C_LOCAL_ADDR: return "C_LOCAL_ADDR";
+    case OpCode::C_LOAD: return "C_LOAD";
+    case OpCode::C_STORE: return "C_STORE";
+    case OpCode::C_MEMZERO: return "C_MEMZERO";
+    case OpCode::C_COPY: return "C_COPY";
+    case OpCode::C_PADDR: return "C_PADDR";
+    case OpCode::C_PADD: return "C_PADD";
+    case OpCode::C_PSUB: return "C_PSUB";
+    case OpCode::C_PDIFF: return "C_PDIFF";
+    case OpCode::C_INCDEC: return "C_INCDEC";
+    case OpCode::C_STR: return "C_STR";
+    case OpCode::DUP: return "DUP";
     case OpCode::POP: return "POP";
     default: return "UNKNOWN";
   }
@@ -99,6 +131,44 @@ void disassembleChunk(std::ostringstream& out, const Chunk& chunk,
           out << " ; "
               << module.functions[static_cast<std::size_t>(inst.a)].name;
         }
+        break;
+      case OpCode::PRINTF:
+        out << " " << inst.b;
+        break;
+      case OpCode::C_CAST:
+        out << " " << inst.a << " " << inst.b;
+        break;
+      case OpCode::C_TRUTHY:
+      case OpCode::C_IADD:
+      case OpCode::C_ISUB:
+      case OpCode::C_IMUL:
+      case OpCode::C_IDIV:
+      case OpCode::C_IMOD:
+      case OpCode::C_IAND:
+      case OpCode::C_IOR:
+      case OpCode::C_IXOR:
+      case OpCode::C_ISHL:
+      case OpCode::C_ISHR:
+      case OpCode::C_INEG:
+      case OpCode::C_INOT:
+      case OpCode::C_ENTER_GLOBALS:
+      case OpCode::C_GLOBAL_ADDR:
+      case OpCode::C_ENTER_FRAME:
+      case OpCode::C_LOCAL_ADDR:
+      case OpCode::C_LOAD:
+      case OpCode::C_STORE:
+      case OpCode::C_MEMZERO:
+      case OpCode::C_COPY:
+      case OpCode::C_PADDR:
+      case OpCode::C_PADD:
+      case OpCode::C_PSUB:
+      case OpCode::C_PDIFF:
+      case OpCode::C_STR:
+        out << " " << inst.a;
+        break;
+      case OpCode::C_INCDEC:
+      case OpCode::C_ICMP:
+        out << " " << inst.a << " " << inst.b;
         break;
       default:
         break;

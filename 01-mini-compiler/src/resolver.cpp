@@ -87,7 +87,7 @@ class Resolver {
         Overloaded{
             [this](LetStmt& s) {
               // 先解析初始值，再声明变量：let x = x; 中右侧引用外层 x
-              resolveExpr(*s.initializer);
+              if (s.initializer) resolveExpr(*s.initializer);
               if (scopes_.empty()) {
                 if (globals_.find(s.name) != globals_.end() ||
                     functions_.find(s.name) != functions_.end()) {
@@ -112,6 +112,10 @@ class Resolver {
               }
             },
             [this](PrintStmt& s) { resolveExpr(*s.value); },
+            [this](PrintfStmt& s) {
+              resolveExpr(*s.format);
+              for (auto& arg : s.arguments) resolveExpr(*arg);
+            },
             [this](ExprStmt& s) { resolveExpr(*s.expr); },
             [this](BlockStmt& s) {
               scopes_.emplace_back();
@@ -154,6 +158,10 @@ class Resolver {
             [this](AssignExpr& a) {
               // 先解析右侧，再解析赋值目标
               resolveExpr(*a.value);
+              if (a.target) {
+                resolveExpr(*a.target);
+                return;
+              }
               const auto binding = lookup(a.name, a.line, a.col);
               if (!binding) return;
               a.slot = binding->slot;
@@ -182,10 +190,24 @@ class Resolver {
               c.functionIndex = sig.index;
             },
             [this](GroupingExpr& g) { resolveExpr(*g.expr); },
+            [this](CastExpr& c) { resolveExpr(*c.operand); },
+            [this](IndexExpr& i) {
+              resolveExpr(*i.base);
+              resolveExpr(*i.index);
+            },
+            [this](MemberExpr& m) { resolveExpr(*m.object); },
+            [this](IncDecExpr& i) { resolveExpr(*i.target); },
+            [this](SizeofExpr& s) {
+              if (s.operand) resolveExpr(*s.operand);
+            },
+            [this](InitListExpr& l) {
+              for (auto& e : l.elements) resolveExpr(*e);
+            },
             [](NumberExpr&) {},
             [](StringExpr&) {},
             [](BoolExpr&) {},
             [](NilExpr&) {},
+            [](const auto&) {},
         },
         expr.node);
   }

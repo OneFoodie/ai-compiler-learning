@@ -1,6 +1,8 @@
 # 构建产物
 **/build/
 **/out/
+**/bin/
+**/obj/
 **/.vs/
 *.exe
 *.obj

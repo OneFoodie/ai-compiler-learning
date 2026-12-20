@@ -8,6 +8,10 @@ const char* tokenTypeName(TokenType type) {
     case TokenType::RIGHT_PAREN: return "RIGHT_PAREN";
     case TokenType::LEFT_BRACE: return "LEFT_BRACE";
     case TokenType::RIGHT_BRACE: return "RIGHT_BRACE";
+    case TokenType::LEFT_BRACKET: return "LEFT_BRACKET";
+    case TokenType::RIGHT_BRACKET: return "RIGHT_BRACKET";
+    case TokenType::DOT: return "DOT";
+    case TokenType::ARROW: return "ARROW";
     case TokenType::COMMA: return "COMMA";
     case TokenType::SEMICOLON: return "SEMICOLON";
     case TokenType::PLUS: return "PLUS";
@@ -36,6 +40,7 @@ const char* tokenTypeName(TokenType type) {
     case TokenType::IDENTIFIER: return "IDENTIFIER";
     case TokenType::NUMBER: return "NUMBER";
     case TokenType::STRING: return "STRING";
+    case TokenType::CHAR_LITERAL: return "CHAR_LITERAL";
     case TokenType::LET: return "LET";
     case TokenType::FN: return "FN";
     case TokenType::IF: return "IF";
@@ -46,6 +51,18 @@ const char* tokenTypeName(TokenType type) {
     case TokenType::TRUE: return "TRUE";
     case TokenType::FALSE: return "FALSE";
     case TokenType::NIL: return "NIL";
+    case TokenType::PLUS_PLUS: return "PLUS_PLUS";
+    case TokenType::MINUS_MINUS: return "MINUS_MINUS";
+    case TokenType::PLUS_EQUAL: return "PLUS_EQUAL";
+    case TokenType::MINUS_EQUAL: return "MINUS_EQUAL";
+    case TokenType::STAR_EQUAL: return "STAR_EQUAL";
+    case TokenType::SLASH_EQUAL: return "SLASH_EQUAL";
+    case TokenType::PERCENT_EQUAL: return "PERCENT_EQUAL";
+    case TokenType::AMPERSAND_EQUAL: return "AMPERSAND_EQUAL";
+    case TokenType::PIPE_EQUAL: return "PIPE_EQUAL";
+    case TokenType::CARET_EQUAL: return "CARET_EQUAL";
+    case TokenType::LESS_LESS_EQUAL: return "LESS_LESS_EQUAL";
+    case TokenType::GREATER_GREATER_EQUAL: return "GREATER_GREATER_EQUAL";
     case TokenType::END_OF_FILE: return "END_OF_FILE";
     default: return "UNKNOWN";
   }
