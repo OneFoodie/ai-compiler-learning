@@ -7,7 +7,9 @@
 | [01-mini-compiler](01-mini-compiler/README.md) | P1：C++17 迷你编译器（词法/语法/语义/栈式字节码/VM，72 个单测） |
 | [02-llvm-pass](02-llvm-pass/README.md) | P2：迷你语言 → LLVM IR 生成器 + 自研文本 IR 优化器 `mini_opt`（mem2reg / inline / SCEV+unroll / GVN / LICM / LSR / LAA / SCCP 等） |
 | [03-llvm-newpm](03-llvm-newpm/README.md) | P2 进阶：基于本地 LLVM 24 源码的 New Pass Manager 实现（global-to-ssa / mem2reg / inline / GVN / LICM / LSR / fold / DCE / SCCP / ADCE / unroll / loop-vectorize，48 个测试） |
-| [notes](notes/P1-迷你编译器-知识图谱与学习指南.md) | 知识图谱、学习路线与 P1~P2 进度记录 |
+| [04-asm-insight](04-asm-insight/) | 汇编学习工具：C# WinForms 反汇编/指令语义解释界面（PE 按需解析 + Iced.Intel） |
+| [05-mlir](05-mlir/README.md) | P3：MLIR 学习工程，自定义 `mini` dialect + `mini-opt` + C 风格子集前端 `mini-frontend`（P3-5 扩展 tensor/linalg/memref 与量化） |
+| [notes](notes/P1-迷你编译器-知识图谱与学习指南.md) | 知识图谱、学习路线与 P1~P3 进度记录 |
 
 ## 说明
 
