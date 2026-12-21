@@ -1,0 +1,17 @@
+{
+  "mode": "eager",
+  "memory_format": "channels_last",
+  "bf16_autocast": false,
+  "torch": "2.16.0+cpu",
+  "threads": 24,
+  "batches": 938,
+  "batch_size": 64,
+  "total_time_sec": 22.329747000010684,
+  "sec_per_batch": 0.023805700426450624,
+  "samples_per_sec": 2688.4317139809637,
+  "first_step_time_sec": 0.022220400016522035,
+  "compile_warmup_sec": 0.0,
+  "last_train_loss": 0.03509293869137764,
+  "test_accuracy_pct": 98.38,
+  "test_loss": 0.049705544185638426
+}

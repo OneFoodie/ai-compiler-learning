@@ -1,0 +1,22 @@
+{
+  "model": "convnext_base",
+  "mode": "eager",
+  "device": "NVIDIA L40S",
+  "torch": "2.10.0+cu128",
+  "torch_cuda": "12.8",
+  "memory_format": "contiguous",
+  "amp_dtype": "bf16",
+  "grad_scaler": false,
+  "batch_size": 96,
+  "image_size": 224,
+  "steps": 6,
+  "warmup": 2,
+  "cudnn_benchmark": true,
+  "cudnn_allow_tf32": true,
+  "matmul_allow_tf32": false,
+  "step_time_sec": 0.1596032002766927,
+  "samples_per_sec": 601.4916983717848,
+  "peak_gpu_memory_mb": 13152.853515625,
+  "peak_gpu_memory_gb": 12.844583511352539,
+  "compile_warmup_sec": 0.0
+}

@@ -1,0 +1,22 @@
+{
+  "model": "resnet50",
+  "mode": "eager",
+  "device": "NVIDIA L40S",
+  "torch": "2.10.0+cu128",
+  "torch_cuda": "12.8",
+  "memory_format": "channels_last",
+  "amp_dtype": "none",
+  "grad_scaler": false,
+  "batch_size": 96,
+  "image_size": 384,
+  "steps": 6,
+  "warmup": 2,
+  "cudnn_benchmark": true,
+  "cudnn_allow_tf32": true,
+  "matmul_allow_tf32": false,
+  "step_time_sec": 0.36352067057291665,
+  "samples_per_sec": 264.08401989549003,
+  "peak_gpu_memory_mb": 24688.24658203125,
+  "peak_gpu_memory_gb": 24.109615802764893,
+  "compile_warmup_sec": 0.0
+}

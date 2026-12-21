@@ -54,6 +54,32 @@
     - MLIR 24 strict properties 下，带必填属性的 op 声明式格式必须同时包含 `prop-dict attr-dict`；`prop-dict` 的 key-value 语法为 `<scale = 5.000000e-02, zero_point = 0>`（类型由属性约束确定，不在语法里重复写 `: f32`）
     - `mini-lower-tensor` 创建 `linalg/tensor/math/arith` op，需在 `getDependentDialects` 注册对应 dialect
     - 仅链接相关 dialect 不够，`--one-shot-bufferize` 还需要调用 `tensor::registerBufferizableOpInterfaceExternalModels`、`linalg::registerBufferizableOpInterfaceExternalModels`、`bufferization::registerBufferizableOpInterfaceExternalModels`、`bufferization::func_ext::registerBufferizableOpInterfaceExternalModels`
+- [x] P3-6：中端优化闭环（融合 / 量化传播 / 内存验证 / 回归测试）
+  - 详细开发记录：[docs/p3-6-midend-optimization.md](docs/p3-6-midend-optimization.md)
+  - 新增融合算子：
+    - `mini.fused_bias_relu`：`max(input + bias, 0)`
+    - `mini.fused_matmul_bias_relu`：`relu(lhs * rhs + bias)`
+    - `mini.quantized_linear`：量化线性层融合标记，保留 input/weight/output 量化参数
+  - 新增 Pass：
+    - `mini-fuse`：识别并融合 `matmul → bias_add → relu` 或 `bias_add → relu`，带单使用者保护与 verifier
+    - `mini-quant-propagate`：识别 `quantize → qmatmul → dequantize`，检查 `zero_point` 一致性后融合为 `mini.quantized_linear`
+    - `mini-linalg-fuse`：复用上游 `linalg::populateElementwiseOpsFusionPatterns`，融合相邻 elementwise `linalg.generic`
+    - `mini-buffer-reuse`：基于块内 liveness 分析复用已死亡的 `memref.alloc` buffer
+    - `mini-tile`：复用 `linalg::tileLinalgOp` 对 `linalg.matmul` / `linalg.generic` 做固定 1x1x... Tiling，生成 `scf.for + tensor.extract_slice`
+    - `mini-vectorize`：复用 `linalg::vectorize` 将 `linalg.matmul` 向量化为 `vector.transfer_read + vector.multi_reduction + vector.transfer_write`
+  - `mini-lower-tensor` 支持新融合算子：
+    - `mini.fused_bias_relu` → 单个 `linalg.generic`（`addf + maxnumf`）
+    - `mini.fused_matmul_bias_relu` → 真正的单 kernel `linalg.generic`（3 维 reduction：m/n parallel + k reduction；通过 `linalg.index 2` 在首轮加 bias、末轮做 ReLU；不再产生中间 `linalg.matmul` 输出）
+    - `mini.quantized_linear` → 专用 lowering：fused quantize+matmul generic（f32 input × i8 weight → i32 累加）+ dequantize generic，去掉 i8 中间输入 buffer
+  - 优化效果（`examples/ai_mlp.mlir`）：
+    - 高层 mini ops：3 → 1
+    - `linalg.generic`：2 → 1（单 kernel 含 matmul+bias+relu）
+    - bufferization 后 `memref.alloc()`：未融合 3 → 单 kernel 融合 1；`mini-linalg-fuse` 2；`mini-buffer-reuse` 3 → 2
+  - 量化路径（`examples/ai_quant.mlir`）：
+    - 高层节点 3 → 1（`mini.quantized_linear`）
+    - linalg 从 3 个 generic + quantized_matmul 降为 2 个 generic，无 `linalg.quantized_matmul`
+  - 新增回归脚本 `tests/run_p3_6_checks.py`：真实数据基线、融合、量化传播、bufferization 数量对比、buffer 复用、tiling、vectorization、verifier 诊断，全部 PASS
+  - 回归：P3-3 `opt.mlir` 管线与 P3-4 `scripts/run-llvm.ps1` 均保持通过
 
 ## 构建
 
@@ -95,6 +121,47 @@ cmake --build build --config Release --target mini-opt mini-frontend --parallel 
 # P3-5：继续 bufferize 到 memref，并降为 scf 循环
 .\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir --mini-lower-tensor `
   --one-shot-bufferize="bufferize-function-boundaries=true" --convert-linalg-to-loops
+
+# P3-6：高层融合
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir --mini-fuse
+
+# P3-6：融合 + linalg lowering
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-fuse --mini-lower-tensor
+
+# P3-6：linalg 层 elementwise fusion
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-lower-tensor --mini-linalg-fuse
+
+# P3-6：量化链融合
+.\build\tools\Release\mini-opt.exe examples\ai_quant.mlir --mini-quant-propagate
+.\build\tools\Release\mini-opt.exe examples\ai_quant.mlir `
+  --mini-quant-propagate --mini-lower-tensor
+
+# P3-6：融合后 bufferize + scf 循环
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-fuse --mini-lower-tensor `
+  --one-shot-bufferize="bufferize-function-boundaries=true" `
+  --convert-linalg-to-loops
+
+# P3-6：buffer 复用
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-lower-tensor `
+  --one-shot-bufferize="bufferize-function-boundaries=true" `
+  --mini-buffer-reuse
+
+# P3-6：Tiling
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-lower-tensor --mini-tile
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-fuse --mini-lower-tensor --mini-tile
+
+# P3-6：Vectorization
+.\build\tools\Release\mini-opt.exe examples\ai_mlp.mlir `
+  --mini-lower-tensor --mini-vectorize
+
+# P3-6：回归测试
+D:\TraeCode\compile\tools\python312\python.exe tests\run_p3_6_checks.py
 ```
 
 P3-4 分阶段 lowering 命令：

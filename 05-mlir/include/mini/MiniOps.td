@@ -163,4 +163,60 @@ def Mini_QMatmulOp : Mini_Op<"qmatmul", [Pure]> {
   let hasVerifier = 1;
 }
 
+//===----------------------------------------------------------------------===//
+// P3-6：中端优化闭环使用的融合算子
+//===----------------------------------------------------------------------===//
+
+def Mini_FusedBiasReluOp : Mini_Op<"fused_bias_relu", [Pure]> {
+  let summary = "融合 bias_add + relu 的逐元素算子";
+  let description = [{
+    计算 out[m, n] = max(input[m, n] + bias[n], 0)。
+    由 mini-fuse 把相邻的 mini.bias_add + mini.relu 融合而来，
+    lowering 后只生成一个 linalg.generic，消掉一层中间 tensor。
+  }];
+  let arguments = (ins AnyRankedTensor:$input, AnyRankedTensor:$bias);
+  let results = (outs AnyRankedTensor:$result);
+  let assemblyFormat = "$input `,` $bias attr-dict `:` type($input) `,` type($bias) `->` type($result)";
+  let hasVerifier = 1;
+}
+
+def Mini_FusedMatmulBiasReluOp : Mini_Op<"fused_matmul_bias_relu", [Pure]> {
+  let summary = "融合 matmul + bias_add + relu 的 MLP 主干";
+  let description = [{
+    计算 out = relu(a * b + bias)，要求：
+      a: tensor<MxKxf32>, b: tensor<KxNxf32>, bias: tensor<Nxf32>
+      out: tensor<MxNxf32>
+    由 mini-fuse 识别 matmul -> bias_add -> relu 链后生成，
+    作为高层融合标记；mini-lower-tensor 会降为 linalg.matmul +
+    单个 bias+relu 的 linalg.generic。
+  }];
+  let arguments = (ins AnyRankedTensor:$lhs, AnyRankedTensor:$rhs,
+                       AnyRankedTensor:$bias);
+  let results = (outs AnyRankedTensor:$result);
+  let assemblyFormat = "$lhs `,` $rhs `,` $bias attr-dict `:` type($lhs) `,` type($rhs) `,` type($bias) `->` type($result)";
+  let hasVerifier = 1;
+}
+
+def Mini_QuantizedLinearOp : Mini_Op<"quantized_linear", [Pure]> {
+  let summary = "融合 quantize + qmatmul + dequantize 的量化线性层标记";
+  let description = [{
+    由 mini-quant-propagate 把
+      mini.quantize -> mini.qmatmul -> mini.dequantize
+    链融合而来，保留输入/输出量化参数并去掉中间量化节点。
+    示例：
+      %y = mini.quantized_linear %x, %w
+          <input_scale = 5.000000e-02, input_zero_point = 0,
+           weight_zero_point = 0,
+           output_scale = 5.000000e-02, output_zero_point = 0>
+          : tensor<2x3xf32>, tensor<3x4xi8> -> tensor<2x4xf32>
+  }];
+  let arguments = (ins AnyRankedTensor:$input, AnyRankedTensor:$weight,
+                       F32Attr:$input_scale, I32Attr:$input_zero_point,
+                       I32Attr:$weight_zero_point,
+                       F32Attr:$output_scale, I32Attr:$output_zero_point);
+  let results = (outs AnyRankedTensor:$result);
+  let assemblyFormat = "$input `,` $weight prop-dict attr-dict `:` type($input) `,` type($weight) `->` type($result)";
+  let hasVerifier = 1;
+}
+
 #endif // MINI_OPS

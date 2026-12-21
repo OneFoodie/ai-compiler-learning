@@ -374,5 +374,137 @@ LogicalResult QMatmulOp::verify() {
   return success();
 }
 
+//===----------------------------------------------------------------------===//
+// P3-6：融合算子 Verifier
+//===----------------------------------------------------------------------===//
+
+LogicalResult FusedBiasReluOp::verify() {
+  auto inputType = cast<RankedTensorType>(getInput().getType());
+  auto biasType = cast<RankedTensorType>(getBias().getType());
+  auto resultType = cast<RankedTensorType>(getResult().getType());
+  if (failed(checkStaticTensor(*this, inputType, "input")) ||
+      failed(checkStaticTensor(*this, biasType, "bias")) ||
+      failed(checkStaticTensor(*this, resultType, "result")))
+    return failure();
+
+  if (inputType.getRank() != 2 || biasType.getRank() != 1) {
+    emitOpError("mini.fused_bias_relu 要求 input 为二维 tensor、bias 为一维 tensor");
+    return failure();
+  }
+  Type elemType = inputType.getElementType();
+  if (!isa<FloatType>(elemType)) {
+    emitOpError("mini.fused_bias_relu 仅支持浮点 dtype");
+    return failure();
+  }
+  if (biasType.getElementType() != elemType ||
+      resultType.getElementType() != elemType) {
+    emitOpError("mini.fused_bias_relu 的 input/bias/result dtype 必须一致");
+    return failure();
+  }
+  if (biasType.getShape()[0] != inputType.getShape()[1]) {
+    emitOpError() << "bias 长度 " << biasType.getShape()[0]
+                  << " 与 input 最后一维 " << inputType.getShape()[1]
+                  << " 不匹配";
+    return failure();
+  }
+  if (resultType.getShape() != inputType.getShape()) {
+    emitOpError("mini.fused_bias_relu 的 result shape 必须与 input 相同");
+    return failure();
+  }
+  return success();
+}
+
+LogicalResult FusedMatmulBiasReluOp::verify() {
+  auto lhsType = cast<RankedTensorType>(getLhs().getType());
+  auto rhsType = cast<RankedTensorType>(getRhs().getType());
+  auto biasType = cast<RankedTensorType>(getBias().getType());
+  auto resultType = cast<RankedTensorType>(getResult().getType());
+  if (failed(checkStaticTensor(*this, lhsType, "lhs")) ||
+      failed(checkStaticTensor(*this, rhsType, "rhs")) ||
+      failed(checkStaticTensor(*this, biasType, "bias")) ||
+      failed(checkStaticTensor(*this, resultType, "result")))
+    return failure();
+
+  if (lhsType.getRank() != 2 || rhsType.getRank() != 2 ||
+      biasType.getRank() != 1 || resultType.getRank() != 2) {
+    emitOpError("mini.fused_matmul_bias_relu 要求 lhs/rhs/result 为二维 tensor、bias 为一维 tensor");
+    return failure();
+  }
+  Type elemType = lhsType.getElementType();
+  if (!isa<FloatType>(elemType)) {
+    emitOpError("mini.fused_matmul_bias_relu 仅支持浮点 dtype");
+    return failure();
+  }
+  if (rhsType.getElementType() != elemType ||
+      biasType.getElementType() != elemType ||
+      resultType.getElementType() != elemType) {
+    emitOpError("mini.fused_matmul_bias_relu 的 lhs/rhs/bias/result dtype 必须一致");
+    return failure();
+  }
+  ArrayRef<int64_t> lhsShape = lhsType.getShape();
+  ArrayRef<int64_t> rhsShape = rhsType.getShape();
+  ArrayRef<int64_t> resultShape = resultType.getShape();
+  if (lhsShape[1] != rhsShape[0]) {
+    emitOpError() << "K 维度不匹配: lhs " << lhsShape[1] << " vs rhs "
+                  << rhsShape[0];
+    return failure();
+  }
+  if (lhsShape[0] != resultShape[0] || rhsShape[1] != resultShape[1]) {
+    emitOpError() << "结果 shape 应为 " << lhsShape[0] << "x" << rhsShape[1]
+                  << "，实际为 " << resultShape[0] << "x" << resultShape[1];
+    return failure();
+  }
+  if (biasType.getShape()[0] != resultShape[1]) {
+    emitOpError() << "bias 长度 " << biasType.getShape()[0]
+                  << " 与结果最后一维 " << resultShape[1] << " 不匹配";
+    return failure();
+  }
+  return success();
+}
+
+LogicalResult QuantizedLinearOp::verify() {
+  auto inputType = cast<RankedTensorType>(getInput().getType());
+  auto weightType = cast<RankedTensorType>(getWeight().getType());
+  auto resultType = cast<RankedTensorType>(getResult().getType());
+  if (failed(checkStaticTensor(*this, inputType, "input")) ||
+      failed(checkStaticTensor(*this, weightType, "weight")) ||
+      failed(checkStaticTensor(*this, resultType, "result")))
+    return failure();
+
+  if (inputType.getRank() != 2 || weightType.getRank() != 2 ||
+      resultType.getRank() != 2) {
+    emitOpError("mini.quantized_linear 要求 input/weight/result 都是二维 tensor");
+    return failure();
+  }
+  if (!inputType.getElementType().isF32() ||
+      !resultType.getElementType().isF32()) {
+    emitOpError("mini.quantized_linear 的 input/result dtype 必须为 f32");
+    return failure();
+  }
+  if (!weightType.getElementType().isInteger(8)) {
+    emitOpError("mini.quantized_linear 的 weight dtype 必须为 i8");
+    return failure();
+  }
+  ArrayRef<int64_t> inputShape = inputType.getShape();
+  ArrayRef<int64_t> weightShape = weightType.getShape();
+  ArrayRef<int64_t> resultShape = resultType.getShape();
+  if (inputShape[1] != weightShape[0]) {
+    emitOpError() << "K 维度不匹配: input " << inputShape[1] << " vs weight "
+                  << weightShape[0];
+    return failure();
+  }
+  if (inputShape[0] != resultShape[0] || weightShape[1] != resultShape[1]) {
+    emitOpError() << "结果 shape 应为 " << inputShape[0] << "x" << weightShape[1]
+                  << "，实际为 " << resultShape[0] << "x" << resultShape[1];
+    return failure();
+  }
+  if (!(getInputScaleAttr().getValueAsDouble() > 0.0) ||
+      !(getOutputScaleAttr().getValueAsDouble() > 0.0)) {
+    emitOpError("mini.quantized_linear 的 input_scale/output_scale 必须大于 0");
+    return failure();
+  }
+  return success();
+}
+
 #define GET_OP_CLASSES
 #include "mini/MiniOps.cpp.inc"

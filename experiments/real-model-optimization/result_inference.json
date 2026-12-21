@@ -1,0 +1,26 @@
+{
+  "eager_fp32": {
+    "latency_sec": 10.7851296000008,
+    "samples_per_sec": 927.2025808571885,
+    "accuracy_pct": 97.09,
+    "loss": 0.09442533416748047
+  },
+  "channels_last_fp32": {
+    "latency_sec": 9.318030499998713,
+    "samples_per_sec": 1073.1881592361585,
+    "accuracy_pct": 97.09,
+    "loss": 0.09442533321380615
+  },
+  "dynamic_int8_linear": {
+    "latency_sec": 10.83784740002011,
+    "samples_per_sec": 922.6924527449469,
+    "accuracy_pct": 97.06,
+    "loss": 0.09442349643707275
+  },
+  "fx_static_int8_conv_linear": {
+    "latency_sec": 8.18802980001783,
+    "samples_per_sec": 1221.2950177560692,
+    "accuracy_pct": 97.05,
+    "loss": 0.09448888339996338
+  }
+}

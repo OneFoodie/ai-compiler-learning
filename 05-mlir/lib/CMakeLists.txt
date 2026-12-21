@@ -18,7 +18,9 @@ add_mlir_dialect_library(MLIRMini
   MLIRSCFDialect
   MLIRMemRefDialect
   MLIRLinalgDialect
+  MLIRLinalgTransforms
   MLIRTensorDialect
   MLIRMathDialect
+  MLIRVectorDialect
   MLIRTransforms
 )

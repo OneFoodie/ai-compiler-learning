@@ -1,0 +1,35 @@
+########## BASELINE eager FP32 contiguous ##########
+epoch 1/14 steps=117 train=96.52s loss=0.2694 acc=79.49
+epoch 2/14 steps=117 train=89.93s loss=0.0375 acc=93.88
+epoch 3/14 steps=117 train=89.58s loss=0.0279 acc=71.17
+epoch 4/14 steps=117 train=89.60s loss=0.0232 acc=96.55
+epoch 5/14 steps=117 train=89.58s loss=0.0219 acc=98.56
+epoch 6/14 steps=117 train=89.80s loss=0.0183 acc=98.8
+epoch 7/14 steps=117 train=89.89s loss=0.0149 acc=98.98
+epoch 8/14 steps=117 train=89.86s loss=0.0115 acc=99.2
+epoch 9/14 steps=117 train=89.70s loss=0.0132 acc=98.21
+epoch 10/14 steps=117 train=89.60s loss=0.0091 acc=98.21
+epoch 11/14 steps=117 train=89.56s loss=0.0153 acc=99.2
+epoch 12/14 steps=117 train=89.57s loss=0.0084 acc=98.58
+epoch 13/14 steps=117 train=89.58s loss=0.0097 acc=98.88
+epoch 14/14 steps=117 train=89.57s loss=0.0065 acc=99.31
+{"model": "resnet50", "dataset": "MNIST-upscaled-224x224-3ch", "device": "NVIDIA L40S", "torch": "2.10.0+cu128", "torch_cuda": "12.8", "mode": "eager", "memory_format": "contiguous", "amp_dtype": "none", "grad_scaler": false, "batch_size": 512, "image_size": 224, "epochs": 14, "steps_per_epoch": 117, "total_steps": 1638, "optimizer": "AdamW", "lr": 0.001, "weight_decay": 0.0001, "seed": 1, "cudnn_benchmark": true, "cudnn_allow_tf32": true, "matmul_allow_tf32": false, "preprocess_sec": 3.4469813317991793, "compile_warmup_sec": 0.0, "train_time_sec": 1262.3389921875, "eval_time_sec": 69.494083984375, "total_time_sec": 1331.866125, "end_to_end_with_compile_sec": 1331.866125, "peak_gpu_memory_mb": 45527.8916015625, "peak_gpu_memory_gb": 44.46083164215088, "final_epoch": {"epoch": 14, "steps": 117, "train_time_sec": 89.5685703125, "train_loss": 0.006543539930135012, "eval_time_sec": 4.85603271484375, "eval_acc_pct": 99.31, "eval_loss": 0.026115974202752114}}
+BASELINE exit=0
+########## OPTIMIZED compile + BF16 + channels_last ##########
+epoch 1/14 steps=117 train=31.92s loss=0.2701 acc=93.99
+epoch 2/14 steps=117 train=31.79s loss=0.0394 acc=98.78
+epoch 3/14 steps=117 train=31.84s loss=0.0271 acc=98.6
+epoch 4/14 steps=117 train=31.84s loss=0.0249 acc=97.91
+epoch 5/14 steps=117 train=31.84s loss=0.0227 acc=99.22
+epoch 6/14 steps=117 train=31.86s loss=0.0166 acc=98.8
+epoch 7/14 steps=117 train=31.84s loss=0.0152 acc=98.5
+epoch 8/14 steps=117 train=31.87s loss=0.0105 acc=98.95
+epoch 9/14 steps=117 train=31.83s loss=0.0124 acc=95.85
+epoch 10/14 steps=117 train=31.83s loss=0.0090 acc=99.09
+epoch 11/14 steps=117 train=31.83s loss=0.0085 acc=99.16
+epoch 12/14 steps=117 train=31.87s loss=0.0097 acc=98.72
+epoch 13/14 steps=117 train=31.81s loss=0.0111 acc=98.45
+epoch 14/14 steps=117 train=31.80s loss=0.0117 acc=98.94
+{"model": "resnet50", "dataset": "MNIST-upscaled-224x224-3ch", "device": "NVIDIA L40S", "torch": "2.10.0+cu128", "torch_cuda": "12.8", "mode": "compile", "memory_format": "channels_last", "amp_dtype": "bf16", "grad_scaler": false, "batch_size": 512, "image_size": 224, "epochs": 14, "steps_per_epoch": 117, "total_steps": 1638, "optimizer": "AdamW", "lr": 0.001, "weight_decay": 0.0001, "seed": 1, "cudnn_benchmark": true, "cudnn_allow_tf32": true, "matmul_allow_tf32": false, "preprocess_sec": 3.367285482119769, "compile_warmup_sec": 33.00849340111017, "train_time_sec": 445.7709765625, "eval_time_sec": 32.779070068359374, "total_time_sec": 478.58290625, "end_to_end_with_compile_sec": 511.5913996511102, "peak_gpu_memory_mb": 21440.419921875, "peak_gpu_memory_gb": 20.937910079956055, "final_epoch": {"epoch": 14, "steps": 117, "train_time_sec": 31.80013671875, "train_loss": 0.0116748521104455, "eval_time_sec": 1.48777197265625, "eval_acc_pct": 98.94, "eval_loss": 0.03581679522097111}}
+OPTIMIZED exit=0
+RESNET_FULL_DONE rc1=0 rc2=0

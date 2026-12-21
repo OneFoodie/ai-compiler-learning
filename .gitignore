@@ -19,6 +19,11 @@ tools/
 .trae-html-share-packages/
 ai-compiler-learning-guide/
 
+# Python 缓存与第三方实验克隆（第三方仓库含 .git 和数据集，不随仓库上传）
+**/__pycache__/
+*.pyc
+experiments/pytorch-examples/
+
 # 编辑器/系统临时文件
 .vscode/
 .idea/

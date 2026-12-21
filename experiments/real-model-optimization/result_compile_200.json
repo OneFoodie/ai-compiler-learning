@@ -1,0 +1,17 @@
+{
+  "mode": "compile",
+  "memory_format": "contiguous",
+  "bf16_autocast": false,
+  "torch": "2.16.0+cpu",
+  "threads": 24,
+  "batches": 200,
+  "batch_size": 64,
+  "total_time_sec": 7.153680399991572,
+  "sec_per_batch": 0.03576840199995786,
+  "samples_per_sec": 1789.2887694584567,
+  "first_step_time_sec": 0.031094100006157532,
+  "compile_warmup_sec": 1.086185399995884,
+  "last_train_loss": 0.26437342166900635,
+  "test_accuracy_pct": 96.82,
+  "test_loss": 0.10072999572753906
+}
