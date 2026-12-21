@@ -258,6 +258,301 @@ void addOne() {
 // std::thread t1(addOne), t2(addOne); t1.join(); t2.join();
 ```
 
+### 2.4 可立即替换的 C++11 特性：性能与可用性
+
+C++11 相比 C++98/03，最大的变化是：移动语义、智能指针、`auto`、范围 for、lambda、`constexpr` 和标准并发库。其中一部分可以立即替换，并直接带来性能或可用性收益。
+
+#### 立即替换清单
+
+| 旧写法 | C++11 写法 | 收益 |
+|---|---|---|
+| `NULL` / `0` 当空指针 | `nullptr` | 类型安全，避免重载歧义 |
+| `typedef` | `using` 别名 | 可读性更好，支持模板别名 |
+| 手写 `for (i = 0; i < n; ++i)` | 范围 for 循环 | 简洁，自动适配容器 |
+| `std::map`（不关心顺序） | `std::unordered_map` | 平均 O(1) 查找 |
+| `std::set`（不关心顺序） | `std::unordered_set` | 平均 O(1) 查找 |
+| 手写 functor 类 | lambda | 代码局部化，通常更容易内联 |
+| `std::bind` | lambda | 更直观，通常也更易优化 |
+| 裸 `new/delete` | `std::unique_ptr` / `std::shared_ptr` | 自动释放，避免泄漏 |
+| `new T(...)` 转 `shared_ptr` | `std::make_shared<T>(...)` | 一次分配对象和控制块，减少分配次数 |
+| `push_back(T(...))` | `emplace_back(...)` | 原地构造，减少临时对象或拷贝 |
+| C 风格数组 | `std::array<T, N>` | 保留栈上连续存储，可获取大小，支持 STL 算法 |
+| 宏常量 / 模板常量 | `constexpr`、`static_assert` | 类型安全，编译期计算与检查 |
+| 手写拷贝构造、析构函数 | `= default` / `= delete` | 减少样板代码，规则清晰 |
+| 手写线程/互斥量 API | `std::thread`、`std::mutex`、`std::atomic` | 跨平台、类型安全 |
+| 平台计时代码 | `std::chrono` | 类型安全、跨平台计时 |
+| 可变参数 `va_list` / `printf` 风格 | 可变参数模板 + 完美转发 | 类型安全，无运行期格式解析 |
+| 枚举常量 | `enum class` | 强类型作用域，避免隐式整数转换 |
+
+#### 性能提升最明显的特性
+
+**1. 移动语义：减少不必要的拷贝**
+
+C++11 前，临时对象、容器扩容、函数返回经常发生深拷贝；C++11 的右值引用和移动构造可以把资源“搬走”。
+
+```cpp
+// C++98/03 风格：const 引用 + 拷贝赋值
+void setName(const std::string& name) {
+    name_ = name;  // 拷贝
+}
+
+// C++11 风格：按值接收 + move，右值调用时可移动
+void setName(std::string name) {
+    name_ = std::move(name);
+}
+```
+
+容器扩容时，如果元素有 `noexcept` 的移动构造，`std::vector` 会优先移动而不是拷贝：
+
+```cpp
+struct Buffer {
+    Buffer(Buffer&& other) noexcept;             // 移动构造
+    Buffer& operator=(Buffer&& other) noexcept;  // 移动赋值
+};
+```
+
+关键点：移动构造只有标记 `noexcept`，容器扩容时才会优先使用移动。
+
+**2. `emplace_back` 替代 `push_back(T(...))`**
+
+```cpp
+std::vector<std::string> v;
+
+// 旧写法：构造临时 string，再移动或拷贝进 vector
+v.push_back(std::string("hello"));
+
+// 新写法：在 vector 内存中直接构造
+v.emplace_back("hello");
+```
+
+对 `std::vector<std::pair<std::string, int>>`、`std::map` 插入等场景，`emplace` 往往能省掉临时对象。
+
+**3. `unique_ptr` 零额外开销，替代裸指针手动管理**
+
+```cpp
+// C++11 写法
+std::unique_ptr<Widget> p(new Widget(...));
+
+// C++14 才有 make_unique；C++11 可以自己封装一个
+template <typename T, typename... Args>
+std::unique_ptr<T> makeUnique(Args&&... args) {
+    return std::unique_ptr<T>(new T(std::forward<Args>(args)...));
+}
+```
+
+`unique_ptr` 通常和裸指针一样大，没有额外运行时开销，同时能自动释放资源。
+
+`shared_ptr` 有引用计数开销，但能替代手写的引用计数；批量创建时优先使用 `make_shared`：
+
+```cpp
+auto p = std::make_shared<Widget>(arg1, arg2);
+```
+
+它只需一次堆分配，就能同时容纳对象和控制块。
+
+**4. `std::unordered_map` / `std::unordered_set`**
+
+不要求键有序时，平均复杂度为 O(1)，明显优于 `std::map` 的 O(log n)：
+
+```cpp
+std::unordered_map<std::string, int> table;
+table.emplace("key", 42);
+```
+
+注意：哈希表在小数据规模、需要有序遍历或对内存敏感的场景下，未必比 `map` 快。
+
+**5. `constexpr` 编译期计算**
+
+```cpp
+constexpr int square(int x) {
+    return x * x;
+}
+
+static_assert(square(8) == 64, "compile-time check");
+```
+
+能放在常量表达式中的结果会在编译期完成，减少运行期计算；`static_assert` 还能提前暴露类型或模板错误。
+
+**6. lambda 通常比 `std::function` / `std::bind` 更快**
+
+```cpp
+// 旧风格：手写 functor 类
+struct Greater {
+    bool operator()(int a, int b) const { return a > b; }
+};
+std::sort(v.begin(), v.end(), Greater{});
+
+// C++11：lambda 直接内联到调用点
+std::sort(v.begin(), v.end(), [](int a, int b) { return a > b; });
+```
+
+lambda 的类型是唯一的闭包类型，编译器更容易内联；`std::function` 是类型擦除，热路径上可能产生间接调用开销。
+
+**7. `alignas` / `alignof` 控制内存对齐**
+
+```cpp
+alignas(64) float data[16];
+static_assert(alignof(decltype(data)) == 64);
+```
+
+在做 SIMD、缓存行对齐、GPU/性能敏感代码时，可以替代编译器专属的 `__attribute__((aligned))` 或 `__declspec(align)`。
+
+**8. `noexcept` 不只是标注，还会影响优化和容器行为**
+
+```cpp
+class Resource {
+public:
+    Resource(Resource&&) noexcept;
+    Resource& operator=(Resource&&) noexcept;
+};
+```
+
+- `std::vector` 扩容时，优先选择 `noexcept` 的移动构造
+- 编译器可以进行更激进的优化
+- 但如果函数真的会抛异常，标成 `noexcept` 会导致进程终止，因此不要滥用
+
+#### 提升可用性和安全性的特性
+
+**1. 范围 for 循环**
+
+```cpp
+// 旧写法
+for (std::vector<int>::iterator it = v.begin(); it != v.end(); ++it) {
+    std::cout << *it;
+}
+
+// C++11
+for (const auto& x : v) {
+    std::cout << x;
+}
+```
+
+注意：`for (auto x : v)` 会发生拷贝，遍历大对象时用 `const auto&` 或 `auto&`。
+
+**2. `auto` 减少冗长类型和意外拷贝**
+
+```cpp
+std::map<std::string, int> m;
+for (auto it = m.begin(); it != m.end(); ++it) { ... }
+```
+
+注意：`auto` 会丢弃顶层 `const` 和引用，需要引用时写 `auto&` 或 `const auto&`。
+
+**3. `override` / `final`**
+
+```cpp
+struct Base {
+    virtual void run() const = 0;
+};
+
+struct Derived final : Base {
+    void run() const override {}  // 如果签名写错，编译器直接报错
+};
+```
+
+- `override`：检查是否真的重写了基类虚函数，避免隐藏 bug
+- `final`：禁止继续重写，也能帮助编译器做去虚化优化
+
+**4. `enum class`**
+
+```cpp
+enum class Color { Red, Green, Blue };
+Color c = Color::Red;
+```
+
+- 不会隐式转换成 `int`
+- 枚举值不会污染外层命名空间
+- 需要强类型区分状态时优先使用
+
+**5. `= default` / `= delete`**
+
+```cpp
+class NonCopyable {
+public:
+    NonCopyable(const NonCopyable&) = delete;
+    NonCopyable& operator=(const NonCopyable&) = delete;
+
+    NonCopyable() = default;
+    ~NonCopyable() = default;
+};
+```
+
+代替手写空实现或 `private` 声明，语义更清晰。
+
+**6. 智能指针和 RAII**
+
+```cpp
+// 旧：容易忘记 delete，异常路径更容易泄漏
+Widget* w = new Widget();
+doSomething();
+delete w;
+
+// 新：离开作用域自动释放
+auto w = std::unique_ptr<Widget>(new Widget());
+doSomething();
+```
+
+`shared_ptr` 适合共享所有权，注意循环引用导致泄漏，必要时用 `weak_ptr` 打破循环。
+
+**7. 标准并发库**
+
+```cpp
+std::thread t([] { work(); });
+std::mutex m;
+{
+    std::lock_guard<std::mutex> lock(m);
+    ++counter;
+}
+std::atomic<int> flag{0};
+```
+
+替代平台相关的 `CreateThread`、`pthread`、`Interlocked` 等 API，可移植性和可读性明显更好。
+
+**8. 统一初始化**
+
+```cpp
+std::vector<int> v{1, 2, 3};
+struct Point { int x; int y; };
+Point p{1, 2};
+```
+
+可以防止窄化转换（如 `int` 转 `char` 报错），也提供一致的初始化语法；但注意 `std::initializer_list` 构造函数可能带来意外行为，例如 `std::vector<int> v(10)` 和 `v{10}` 的区别。
+
+**9. 可变参数模板和完美转发**
+
+```cpp
+template <typename F, typename... Args>
+auto call(F&& f, Args&&... args) -> decltype(std::forward<F>(f)(std::forward<Args>(args)...)) {
+    return std::forward<F>(f)(std::forward<Args>(args)...);
+}
+```
+
+用于通用工厂、`make_shared`、`emplace`、包装器、日志等场景，替代不安全的 `va_list` 和重复重载。
+
+#### 实际迁移建议
+
+可以按下面顺序逐步替换：
+
+1. 用 `nullptr`、`override`、`enum class`、`=delete`、`using` 清理旧语法。
+2. 用范围 for、`auto`、lambda 简化循环和回调。
+3. 用 `unique_ptr`、`shared_ptr`、`make_shared` 替代裸 `new/delete`。
+4. 给资源管理类补上移动构造和移动赋值，并尽量标记 `noexcept`。
+5. 用 `emplace_back` 替代明显的 `push_back(T(...))`。
+6. 不要求有序的 `map` / `set` 换成 `unordered_map` / `unordered_set`。
+7. 用 `constexpr`、`static_assert` 替代宏常量和编译期检查。
+8. 用 `std::thread` / `std::mutex` / `std::atomic` 替代平台线程 API。
+
+#### 不要盲目替换的地方
+
+- `std::move` 只是类型转换，不保证真的发生移动；移动后的对象处于“有效但未指定状态”，不要继续读取它的值。
+- `noexcept` 只能标在确实不会抛异常的函数上，否则会触发 `std::terminate`。
+- `std::shared_ptr` 有引用计数和线程安全开销，能独占就优先 `std::unique_ptr`。
+- `std::function` 有类型擦除和间接调用开销，热路径优先用 lambda 模板参数。
+- `emplace_back` 在存在隐式转换或 `initializer_list` 时可能产生语义差异，必要时仍用 `push_back`。
+- `std::unordered_map` 不保证顺序，`map` 的稳定顺序和范围查询仍有价值。
+- `auto` 不会保留引用和 `const`，遍历或绑定返回值时要写 `auto&` / `const auto&` / `const auto`。
+- `constexpr` 函数不一定在编译期执行，只有在常量表达式上下文中才强制编译期求值。
+
 ---
 
 ## 3. C++14：易用性增强

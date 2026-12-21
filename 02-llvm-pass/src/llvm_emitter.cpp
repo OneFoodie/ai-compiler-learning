@@ -124,24 +124,8 @@ class Emitter {
 
   static std::pair<int, int> location(const Expr& expr) {
     return std::visit(
-        Overloaded{
-            [](const NumberExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const StringExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const BoolExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const NilExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const VariableExpr& e) {
-              return std::pair<int, int>{e.line, e.col};
-            },
-            [](const UnaryExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const BinaryExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const AssignExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const ConditionalExpr& e) {
-              return std::pair<int, int>{e.line, e.col};
-            },
-            [](const CallExpr& e) { return std::pair<int, int>{e.line, e.col}; },
-            [](const GroupingExpr& e) {
-              return std::pair<int, int>{e.line, e.col};
-            },
+        [](const auto& e) {
+          return std::pair<int, int>{e.line, e.col};
         },
         expr.node);
   }
@@ -221,6 +205,12 @@ class Emitter {
             [this](const IfStmt& s) { emitIf(s); },
             [this](const WhileStmt& s) { emitWhile(s); },
             [this](const ReturnStmt& s) { emitReturn(s); },
+            [this](const PrintfStmt& s) {
+              error(s.line, s.col, "P2 LLVM IR 子集暂不支持 printf 语句");
+            },
+            [this](const auto& s) {
+              error(s.line, s.col, "P2 LLVM IR 子集暂不支持该语句类型");
+            },
         },
         stmt.node);
   }
@@ -415,6 +405,10 @@ class Emitter {
             },
             [this](const CallExpr& e) -> Value { return evalCall(e); },
             [this](const GroupingExpr& e) -> Value { return eval(*e.expr); },
+            [this](const auto& e) -> Value {
+              error(e.line, e.col, "P2 LLVM IR 子集暂不支持该表达式类型");
+              return {};
+            },
         },
         expr.node);
   }

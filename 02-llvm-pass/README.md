@@ -4,7 +4,7 @@ P2 学习项目：LLVM IR 与 Pass。复用 `01-mini-compiler` 的 Lexer / Parse
 
 ## 当前状态
 
-- [x] P2-1：迷你语言子集 → LLVM IR 文本生成（本目录已实现并通过单元测试）
+- [x] P2-1：迷你语言子集 → LLVM IR 文本生成（本目录已实现并通过单元测试，实现说明见 [docs/p2-1-p2-2-llvm-ir-emission.md](docs/p2-1-p2-2-llvm-ir-emission.md)）
 - [x] P2-2：函数声明 / 调用 / 返回的 LLVM IR 翻译（参数与返回值统一 `double`，所有路径必须有 `return`）
 - [x] 用 clang 编译并执行生成的 `.ll`：`basic → 7 / true`，`loop → 30 / true / 1`，`functions → 5.5 / 55 / 720`，相互递归 `isEven/isOdd(40) → 1 / 0`
 - [x] P2-3：用 `clang -O2 -S -emit-llvm` 对比优化前后 IR（4 个示例输出全部一致），报告见 [docs/p2-3-opt-comparison.md](docs/p2-3-opt-comparison.md)
@@ -110,6 +110,7 @@ $clang = "C:\Program Files\LLVM\bin\clang.exe"
 │  ├─ compare-opt.ps1      # P2-3 优化前后 IR 对比脚本
 │  └─ compare-opt.cmd
 ├─ docs/
+│  ├─ p2-1-p2-2-llvm-ir-emission.md   # AST → LLVM IR 转换实现说明
 │  └─ p2-3-opt-comparison.md
 └─ examples/
    ├─ basic.mini

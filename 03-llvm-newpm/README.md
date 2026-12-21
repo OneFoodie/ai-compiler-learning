@@ -13,6 +13,8 @@
 
 同时用 `llvm-project` 源码构建了 `opt.exe`（以及 `llvm-as` / `llvm-dis`），用于对照与后续实验。
 
+> 详细实现说明与各 Pass 设计见 [docs/p2-newpm-implementation.md](docs/p2-newpm-implementation.md)。
+
 ## 2. 环境与构建
 
 ### 2.1 本地 LLVM（已完成一次配置/构建）
@@ -107,7 +109,8 @@ CLI 参数：`<input.ll> [-o out.ll] [--passes=<pipeline>] [--stats]`。`--stats
 │  ├─ test_main.cpp
 │  └─ newpm_test.cpp            # 42 组测试（直接构造 Module + 验证 pass 行为）
 ├─ examples/demo.ll / vectorize.ll
-└─ scripts/compare-newpm.ps1 / .cmd、verify-vectorize.ps1 / .cmd
+├─ scripts/compare-newpm.ps1 / .cmd、verify-vectorize.ps1 / .cmd
+└─ docs/p2-newpm-implementation.md   # 实现说明与各 Pass 设计
 ```
 
 ### 4.1 与 `mini_opt` 的迁移对照
